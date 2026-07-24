@@ -1,0 +1,89 @@
+<!-- Graph Analytics Section -->
+<div id="analytics" class="mb-6 hidden">
+    <div class="flex items-center justify-between mb-4">
+        <div class="flex items-center gap-3">
+            <span class="material-symbols-outlined text-2xl text-purple-400">analytics</span>
+            <div>
+                <h2 class="text-lg font-bold text-white">Graph Analytics</h2>
+                <p class="text-xs text-gray-500">Command execution history & performance metrics</p>
+            </div>
+        </div>
+        <button id="enable-analytics-btn" onclick="showAnalyticsWarning()"
+            class="px-4 py-2 bg-purple-600/20 border border-purple-500/30 rounded-lg text-purple-400 text-sm font-medium hover:bg-purple-600/30 transition-all flex items-center gap-2">
+            <span class="material-symbols-outlined text-sm">lock</span>
+            Enable Analytics
+        </button>
+    </div>
+
+    <!-- Analytics Warning Modal -->
+    <div id="analytics-modal"
+        class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center">
+        <div class="bg-surface border border-red-500/30 rounded-xl p-6 max-w-lg mx-4 shadow-2xl">
+            <div class="flex items-center gap-3 mb-4">
+                <span class="material-symbols-outlined text-3xl text-red-500">warning</span>
+                <h3 class="text-xl font-bold text-white">Performance Warning</h3>
+            </div>
+            <div class="bg-red-900/20 border border-red-500/30 rounded-lg p-4 mb-4">
+                <p class="text-red-400 text-sm leading-relaxed">
+                    <strong>⚠️ CAUTION:</strong> Enabling detailed analytics will significantly impact database
+                    performance.
+                    Real-time command tracking adds overhead to every operation.
+                </p>
+            </div>
+            <p class="text-gray-300 text-sm mb-4">
+                We recommend exporting your data and viewing it in our platform
+                <a href="https://foxview.fenicdb.io" target="_blank"
+                    class="text-purple-400 hover:underline font-medium">FoxView</a>
+                for advanced analytics without performance impact.
+            </p>
+            <div class="flex items-center justify-between">
+                <button onclick="hideAnalyticsWarning()"
+                    class="px-4 py-2 bg-gray-700 rounded-lg text-gray-300 text-sm hover:bg-gray-600">Cancel</button>
+                <button id="confirm-analytics-btn" disabled
+                    class="px-4 py-2 bg-red-600/50 rounded-lg text-red-200 text-sm font-medium flex items-center gap-2 opacity-50 cursor-not-allowed">
+                    <span class="material-symbols-outlined text-sm animate-spin">sync</span>
+                    <span id="countdown-text">Wait 10s</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Analytics Panel (hidden by default) -->
+    <div id="analytics-panel" class="hidden">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <!-- Command Timeline -->
+            <div class="metric-card rounded-xl p-5">
+                <h4 class="text-sm font-semibold text-white uppercase mb-4 flex items-center gap-2">
+                    <span class="material-symbols-outlined text-purple-400 text-lg">timeline</span>
+                    Command Timeline
+                </h4>
+                <div class="space-y-2 max-h-64 overflow-y-auto" id="command-timeline">
+                    <div class="text-gray-500 text-sm text-center py-4">Loading timeline...</div>
+                </div>
+            </div>
+            <!-- Command Distribution -->
+            <div class="metric-card rounded-xl p-5">
+                <h4 class="text-sm font-semibold text-white uppercase mb-4 flex items-center gap-2">
+                    <span class="material-symbols-outlined text-purple-400 text-lg">pie_chart</span>
+                    Command Distribution
+                </h4>
+                <div id="command-distribution" class="space-y-3">
+                    <div class="text-gray-500 text-sm text-center py-4">Loading distribution...</div>
+                </div>
+            </div>
+        </div>
+        <div class="mt-4 p-4 bg-purple-900/20 border border-purple-500/30 rounded-lg flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <span class="material-symbols-outlined text-purple-400">cloud_upload</span>
+                <div>
+                    <p class="text-sm text-white font-medium">Export to FoxView</p>
+                    <p class="text-xs text-gray-400">For advanced analytics & historical data</p>
+                </div>
+            </div>
+            <a href="https://foxview.fenicdb.io" target="_blank"
+                class="px-4 py-2 bg-purple-600 rounded-lg text-white text-sm font-medium hover:bg-purple-500 transition-all">
+                Open FoxView →
+            </a>
+        </div>
+    </div>
+</div>

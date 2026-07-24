@@ -1,0 +1,85 @@
+﻿# =====================================================
+# FenicDB Federation Test - Docker Compose
+# 3 regional clusters: UK, Germany, US
+# =====================================================
+
+services:
+  # UK Cluster
+  fenicdb-uk:
+    build: .
+    container_name: fenicdb-uk
+    privileged: true
+    security_opt:
+      - seccomp:unconfined
+    ports:
+      - "6379:6379"                                   
+    environment:
+      - FENICDB_THREADS=1
+      - FENICDB_CLUSTER_NAME=UK
+      - FENICDB_CLUSTER_REGION=Europe
+      - FENICDB_FEDERATION_SECRET=${FENICDB_FEDERATION_SECRET:-change-me}
+      - FENICDB_FEDERATION_PEERS=Germany=fenicdb-germany:6379,US=fenicdb-us:6379
+      - FENICDB_FEDERATION_SYNC=async
+    networks:
+      - federation-net
+    healthcheck:
+      test: ["CMD-SHELL", "echo > /dev/tcp/127.0.0.1/6379 || exit 1"]
+      interval: 3s
+      timeout: 2s
+      retries: 10
+      start_period: 5s
+
+  # Germany Cluster
+  fenicdb-germany:
+    build: .
+    container_name: fenicdb-germany
+    privileged: true
+    security_opt:
+      - seccomp:unconfined
+    ports:
+      - "6380:6379"
+    environment:
+      - FENICDB_THREADS=1
+      - FENICDB_CLUSTER_NAME=Germany
+      - FENICDB_CLUSTER_REGION=Europe
+      - FENICDB_FEDERATION_SECRET=${FENICDB_FEDERATION_SECRET:-change-me}
+      - FENICDB_FEDERATION_PEERS=UK=fenicdb-uk:6379,US=fenicdb-us:6379
+      - FENICDB_FEDERATION_SYNC=async
+    networks:
+      - federation-net
+    healthcheck:
+      test: ["CMD-SHELL", "echo > /dev/tcp/127.0.0.1/6379 || exit 1"]
+      interval: 3s
+      timeout: 2s
+      retries: 10
+      start_period: 5s
+
+  # US Cluster
+  fenicdb-us:
+    build: .
+    container_name: fenicdb-us
+    privileged: true
+    security_opt:
+      - seccomp:unconfined
+    ports:
+      - "6381:6379"
+    environment:
+      - FENICDB_THREADS=1
+      - FENICDB_CLUSTER_NAME=US
+      - FENICDB_CLUSTER_REGION=NorthAmerica
+      - FENICDB_FEDERATION_SECRET=${FENICDB_FEDERATION_SECRET:-change-me}
+      - FENICDB_FEDERATION_PEERS=UK=fenicdb-uk:6379,Germany=fenicdb-germany:6379
+      - FENICDB_FEDERATION_SYNC=async
+    networks:
+      - federation-net
+    healthcheck:
+      test: ["CMD-SHELL", "echo > /dev/tcp/127.0.0.1/6379 || exit 1"]
+      interval: 3s
+      timeout: 2s
+      retries: 10
+      start_period: 5s
+
+networks:
+  federation-net:
+    driver: bridge
+

@@ -1,0 +1,46 @@
+﻿# Build artifacts
+/target/
+**/*.rs.bk
+Cargo.lock.bak
+
+# Persistence / data
+/data/
+*.aof
+*.rdb
+*.aof.tmp
+*.rdb.tmp
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+logs/
+
+# OS / FS junk (exFAT host)
+$RECYCLE.BIN/
+System Volume Information/
+.Trash-*/
+._*
+.DS_Store
+.VolumeIcon.*
+
+# Editor
+.vscode/
+.idea/
+*.swp
+*~
+
+# Existing local backup dir
+/BACKUP/
+# Local binaries
+/fenicdb
+/fenicdb_uring
+/admin
+
+# TLS material (never commit)
+/certs/*.key
+/certs/*.crt
+/certs/*.pem

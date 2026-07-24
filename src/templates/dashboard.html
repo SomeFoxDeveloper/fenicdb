@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FenicDB - {cluster_name}</title>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+    rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght@400&display=swap"
+    rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>tailwind.config = { darkMode: "class", theme: { extend: { colors: { primary: "#10b981", "bg-dark": "#0e1016", "surface": "#181a21", "surface-dark": "#12141a" }, fontFamily: { sans: ["Inter", "sans-serif"], mono: ["JetBrains Mono", "monospace"] } } } }</script>
+  <style>
+    @keyframes pulse-glow {
+
+      0%,
+      100% {
+        filter: drop-shadow(0 0 3px currentColor);
+      }
+
+      50% {
+        filter: drop-shadow(0 0 8px currentColor);
+      }
+    }
+
+    @keyframes gradient-shift {
+      0% {
+        background-position: 0% 50%;
+      }
+
+      50% {
+        background-position: 100% 50%;
+      }
+
+      100% {
+        background-position: 0% 50%;
+      }
+    }
+
+    .chart-container {
+      position: relative;
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.03) 0%, rgba(59, 130, 246, 0.03) 100%);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .chart-container::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(ellipse at bottom, rgba(16, 185, 129, 0.1) 0%, transparent 70%);
+      pointer-events: none;
+    }
+
+    .chart-glow {
+      filter: drop-shadow(0 0 6px currentColor);
+      animation: pulse-glow 3s ease-in-out infinite;
+    }
+
+    .metric-card {
+      background: linear-gradient(145deg, #181a21 0%, #12141a 100%);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      transition: all 0.3s ease;
+    }
+
+    .metric-card:hover {
+      border-color: rgba(16, 185, 129, 0.3);
+      transform: translateY(-2px);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+    }
+
+    .value-animate {
+      transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .trend-badge {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.2) 0%, rgba(16, 185, 129, 0.1) 100%);
+      backdrop-filter: blur(4px);
+    }
+
+    .grid-lines {
+      stroke: rgba(255, 255, 255, 0.04);
+      stroke-dasharray: 4 4;
+    }
+
+    .data-point {
+      transition: all 0.2s ease;
+    }
+
+    .data-point:hover {
+      r: 6;
+      filter: drop-shadow(0 0 8px currentColor);
+    }
+  </style>
+</head>
+
+<body class="bg-bg-dark text-gray-100 font-sans min-h-screen flex">
+  <aside class="w-56 bg-surface-dark border-r border-gray-800 flex flex-col fixed h-screen">
+    <div class="h-14 flex items-center px-5 border-b border-gray-800">
+      <div class="w-6 h-6 rounded bg-primary flex items-center justify-center text-white font-bold text-xs mr-2">F</div>
+      <span class="text-lg font-bold text-white">FenicDB</span>
+    </div>
+    <nav class="flex-1 px-3 py-4 space-y-1">
+      <a class="flex items-center px-3 py-2 text-sm font-medium rounded bg-gray-800 text-white" href="/">
+        <span class="material-symbols-outlined mr-3 text-lg text-primary">dashboard</span>Overview</a>
+      <a class="flex items-center px-3 py-2 text-sm font-medium rounded text-gray-400 hover:bg-gray-800"
+        href="/security">
+        <span class="material-symbols-outlined mr-3 text-lg text-gray-500">security</span>Security</a>
+      <a class="flex items-center px-3 py-2 text-sm font-medium rounded text-gray-400 hover:bg-gray-800"
+        href="/analytics">
+        <span class="material-symbols-outlined mr-3 text-lg text-purple-400">analytics</span>Analytics</a>
+
+    </nav>
+    <div class="p-4 border-t border-gray-800">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center">
+          <div
+            class="h-8 w-8 rounded-full bg-gradient-to-br from-primary to-blue-500 flex items-center justify-center text-xs font-medium text-white shadow-lg">
+            AD</div>
+          <div class="ml-3">
+            <p class="text-sm font-medium text-white">Admin</p>
+            <p class="text-xs text-gray-500">v1</p>
+          </div>
+        </div>
+        <a href="/logout" class="p-2 rounded-lg hover:bg-gray-800 text-gray-400 hover:text-red-400 transition-colors"
+          title="Logout">
+          <span class="material-symbols-outlined text-lg">logout</span>
+        </a>
+      </div>
+    </div>
+  </aside>
+  <div class="flex-1 flex flex-col ml-56">
+    <header
+      class="h-14 bg-surface/80 backdrop-blur-md border-b border-gray-800 flex items-center justify-between px-6 sticky top-0 z-40">
+      <div class="flex items-center text-sm">
+        <span class="text-gray-400">Production</span>
+        <span class="material-symbols-outlined text-gray-600 mx-2 text-sm">chevron_right</span>
+        <span class="font-medium text-white">{cluster_name}</span>
+        <span
+          class="ml-3 px-2 py-0.5 rounded text-xs font-medium bg-green-900/30 text-green-400 border border-green-900/50 shadow-[0_0_12px_rgba(16,185,129,0.2)]">HEALTHY</span>
+      </div>
+      <div class="flex items-center gap-2 text-xs">
+        <span class="w-2 h-2 rounded-full bg-green-500 animate-pulse shadow-[0_0_8px_rgba(16,185,129,0.5)]"></span>
+        <span class="text-green-400">Live</span>
+      </div>
+    </header>
+    <main class="flex-1 overflow-y-auto p-6 bg-bg-dark">
+      <div class="mb-6">
+        <h1 class="text-xl font-bold text-white">Cluster Overview</h1>
+        <p class="text-sm text-gray-400">Real-time metrics for <span
+            class="font-mono text-gray-300">{cluster_name}</span></p>
+      </div>
+
+      <!-- Premium Charts Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">
+
+        <!-- OPS / SECOND Chart -->
+        <div class="metric-card rounded-xl p-5">
+          <div class="flex items-center justify-between mb-1">
+            <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Ops / Second</p>
+            <span class="trend-badge px-2 py-0.5 rounded-full text-xs text-green-400 flex items-center gap-1">
+              <span class="material-symbols-outlined text-sm">trending_up</span>
+              <span id="ops-trend">+0%</span>
+            </span>
+          </div>
+          <div class="flex items-baseline gap-3 mb-4">
+            <h3 class="text-4xl font-bold text-white value-animate" id="ops">0</h3>
+            <span class="text-sm text-gray-500">ops/s</span>
+          </div>
+          <div class="chart-container h-32 rounded-lg p-2">
+            <svg id="ops-chart" class="w-full h-full" viewBox="0 0 300 100" preserveAspectRatio="none">
+              <defs>
+                <linearGradient id="ops-gradient" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#10b981" stop-opacity="0.4" />
+                  <stop offset="50%" stop-color="#10b981" stop-opacity="0.15" />
+                  <stop offset="100%" stop-color="#10b981" stop-opacity="0" />
+                </linearGradient>
+                <linearGradient id="ops-line-gradient" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stop-color="#059669" />
+                  <stop offset="50%" stop-color="#10b981" />
+                  <stop offset="100%" stop-color="#34d399" />
+                </linearGradient>
+                <filter id="glow-green">
+                  <feGaussianBlur stdDeviation="3" result="coloredBlur" />
+                  <feMerge>
+                    <feMergeNode in="coloredBlur" />
+                    <feMergeNode in="SourceGraphic" />
+                  </feMerge>
+                </filter>
+              </defs>
+              <!-- Grid lines -->
+              <line class="grid-lines" x1="0" y1="25" x2="300" y2="25" />
+              <line class="grid-lines" x1="0" y1="50" x2="300" y2="50" />
+              <line class="grid-lines" x1="0" y1="75" x2="300" y2="75" />
+              <!-- Area fill -->
+              <path id="ops-area" fill="url(#ops-gradient)" d="M0,100 L0,100 L300,100 Z" />
+              <!-- Line -->
+              <path id="ops-line" fill="none" stroke="url(#ops-line-gradient)" stroke-width="2.5" stroke-linecap="round"
+                stroke-linejoin="round" filter="url(#glow-green)" d="M0,100 L300,100" />
+              <!-- Data points -->
+              <g id="ops-points"></g>
+            </svg>
+          </div>
+          <div class="flex justify-between mt-2 text-xs text-gray-500">
+            <span>30s ago</span>
+            <span>Now</span>
+          </div>
+        </div>
+
+        <!-- TOTAL COMMANDS - Number Only -->
+        <div class="metric-card rounded-xl p-5 flex flex-col">
+          <div class="flex items-center justify-between mb-3">
+            <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Total Commands</p>
+            <span class="px-2 py-0.5 rounded-full text-xs text-blue-400 bg-blue-900/20 flex items-center gap-1">
+              <span class="material-symbols-outlined text-sm">database</span>
+              <span>Cumulative</span>
+            </span>
+          </div>
+          <div class="flex-1 flex flex-col justify-center items-center">
+            <div class="relative">
+              <div class="absolute inset-0 bg-blue-500/10 blur-3xl rounded-full"></div>
+              <h3 class="text-6xl font-bold text-white value-animate relative" id="cmds">0</h3>
+            </div>
+            <span class="text-sm text-gray-500 mt-2" id="cmds-rate">+0/s</span>
+          </div>
+          <div class="mt-auto pt-4 border-t border-gray-800/30 flex justify-between text-xs">
+            <span class="text-gray-500">Session total</span>
+            <span class="text-blue-400 font-medium" id="cmds-formatted">0 commands</span>
+          </div>
+        </div>
+
+        <!-- RESOURCES Card -->
+        <div class="metric-card rounded-xl p-5">
+          <div class="flex items-center justify-between mb-4">
+            <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Resources</p>
+            <span class="material-symbols-outlined text-gray-600">memory</span>
+          </div>
+          <div class="space-y-4">
+            <!-- CPU Usage -->
+            <div>
+              <div class="flex justify-between text-sm mb-2">
+                <span class="text-gray-400 flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full bg-orange-500"></span>
+                  CPU Usage
+                  <span class="text-xs bg-gray-800 px-2 py-0.5 rounded" id="cpu-cores-badge">1 core</span>
+                </span>
+                <span class="font-bold text-white value-animate" id="cpu-usage">0%</span>
+              </div>
+              <div class="relative w-full bg-gray-800/50 rounded-full h-3 overflow-hidden">
+                <div
+                  class="absolute inset-0 bg-gradient-to-r from-transparent via-white/5 to-transparent animate-pulse">
+                </div>
+                <div
+                  class="relative bg-gradient-to-r from-orange-500 to-amber-400 h-3 rounded-full transition-all duration-500 shadow-[0_0_10px_rgba(249,115,22,0.4)]"
+                  id="cpu-bar" style="width:0%"></div>
+              </div>
+            </div>
+            <!-- Memory Used -->
+            <div>
+              <div class="flex justify-between text-sm mb-2">
+                <span class="text-gray-400 flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full bg-primary"></span>
+                  Memory Used
+                </span>
+                <span class="font-bold text-white value-animate" id="mem">0 B</span>
+              </div>
+              <div class="relative w-full bg-gray-800/50 rounded-full h-3 overflow-hidden">
+                <div
+                  class="absolute inset-0 bg-gradient-to-r from-transparent via-white/5 to-transparent animate-pulse">
+                </div>
+                <div
+                  class="relative bg-gradient-to-r from-primary to-emerald-400 h-3 rounded-full transition-all duration-500 shadow-[0_0_10px_rgba(16,185,129,0.4)]"
+                  id="mem-bar" style="width:0%"></div>
+              </div>
+            </div>
+            <!-- Data Stored -->
+            <div>
+              <div class="flex justify-between text-sm mb-2">
+                <span class="text-gray-400 flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full bg-blue-500"></span>
+                  Data Stored
+                </span>
+                <span class="font-bold text-white value-animate" id="data-mem">0 B</span>
+              </div>
+              <div class="relative w-full bg-gray-800/50 rounded-full h-3 overflow-hidden">
+                <div
+                  class="relative bg-gradient-to-r from-blue-600 to-blue-400 h-3 rounded-full transition-all duration-500 shadow-[0_0_10px_rgba(59,130,246,0.4)]"
+                  id="data-bar" style="width:0%"></div>
+              </div>
+            </div>
+            <!-- Keys -->
+            <div class="flex justify-between items-center pt-2 border-t border-gray-800/50">
+              <span class="text-gray-400 flex items-center gap-2">
+                <span class="material-symbols-outlined text-sm text-amber-500">key</span>
+                Total Keys
+              </span>
+              <span class="text-2xl font-bold text-white value-animate" id="keys">0</span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Recent Commands & Status -->
+      <div class="grid grid-cols-1 lg:grid-cols-4 gap-4 mb-6">
+        <div class="lg:col-span-3 metric-card rounded-xl overflow-hidden">
+          <div
+            class="px-5 py-3 border-b border-gray-800/50 flex items-center justify-between bg-gradient-to-r from-transparent via-gray-800/20 to-transparent">
+            <h3 class="text-sm font-semibold text-white uppercase flex items-center gap-2">
+              <span class="material-symbols-outlined text-primary text-lg">terminal</span>
+              Recent Commands
+            </h3>
+            <span class="text-xs text-primary cursor-pointer hover:underline">View All</span>
+          </div>
+          <table class="min-w-full text-left text-sm">
+            <thead class="bg-surface-dark/50 text-gray-400 font-medium">
+              <tr>
+                <th class="px-6 py-3">Command</th>
+                <th class="px-6 py-3 text-right">Latency</th>
+                <th class="px-6 py-3 text-right">Retries</th>
+                <th class="px-6 py-3 text-right">Last Seen</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-800/50">
+              <tr id="commands-loading">
+                <td colspan="4" class="px-6 py-8 text-center text-gray-500">Loading commands...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="metric-card rounded-xl p-5">
+          <h3 class="text-sm font-semibold text-white uppercase mb-4 flex items-center gap-2">
+            <span class="material-symbols-outlined text-primary text-lg">monitoring</span>
+            Status
+          </h3>
+          <div class="space-y-3">
+            <div class="bg-gradient-to-br from-gray-800/30 to-gray-900/50 p-4 rounded-lg border border-gray-700/30">
+              <span class="text-xs text-gray-500 uppercase tracking-wider">Connections</span>
+              <div class="text-2xl font-bold text-white mt-1 value-animate" id="conn">0</div>
+            </div>
+            <div class="bg-gradient-to-br from-gray-800/30 to-gray-900/50 p-4 rounded-lg border border-gray-700/30">
+              <span class="text-xs text-gray-500 uppercase tracking-wider">Uptime</span>
+              <div class="text-2xl font-bold text-white mt-1 value-animate" id="uptime">0s</div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- REQUEST EXPORT DATA SECTION -->
+      <div id="export-section" class="mb-6">
+        <div class="metric-card rounded-xl p-6">
+          <div class="flex items-center justify-between mb-6">
+            <h2 class="text-lg font-bold text-white uppercase flex items-center gap-3">
+              <span class="material-symbols-outlined text-primary text-2xl">cloud_download</span>
+              Request Export Data
+            </h2>
+            <div class="flex items-center gap-3">
+              <span class="text-sm text-gray-400">Total Database Size:</span>
+              <span class="text-lg font-bold text-primary" id="export-size">--</span>
+              <span class="text-xs text-gray-500" id="export-files">(-- files)</span>
+            </div>
+          </div>
+
+          <p class="text-sm text-gray-400 mb-6">Select an export type to download your database. Admin permission
+            required.</p>
+
+          <!-- Export Options Grid -->
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+
+            <!-- Snapshot Export -->
+            <div
+              class="bg-gradient-to-br from-blue-900/20 to-blue-800/10 border border-blue-700/30 rounded-xl p-5 hover:border-blue-500/50 transition-all">
+              <div class="flex items-center gap-3 mb-3">
+                <div class="p-3 rounded-lg bg-blue-600/20">
+                  <span class="material-symbols-outlined text-blue-400 text-2xl">save</span>
+                </div>
+                <div>
+                  <h3 class="font-semibold text-white">Snapshot (RDB)</h3>
+                  <p class="text-xs text-gray-400">Point-in-time backup</p>
+                </div>
+              </div>
+              <p class="text-xs text-gray-500 mb-4">Binary snapshot of all data. Fast restore, smaller size.</p>
+              <div class="flex items-center justify-between">
+                <div>
+                  <span class="text-xs text-gray-500">Size:</span>
+                  <span class="text-lg font-bold text-blue-400 ml-2" id="snapshot-size">--</span>
+                </div>
+                <button onclick="downloadExport('snapshot')"
+                  class="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold rounded-lg transition-all flex items-center gap-2">
+                  <span class="material-symbols-outlined text-base">download</span>
+                  Download
+                </button>
+              </div>
+            </div>
+
+            <!-- AOF Export -->
+            <div
+              class="bg-gradient-to-br from-purple-900/20 to-purple-800/10 border border-purple-700/30 rounded-xl p-5 hover:border-purple-500/50 transition-all">
+              <div class="flex items-center gap-3 mb-3">
+                <div class="p-3 rounded-lg bg-purple-600/20">
+                  <span class="material-symbols-outlined text-purple-400 text-2xl">history</span>
+                </div>
+                <div>
+                  <h3 class="font-semibold text-white">AOF Log</h3>
+                  <p class="text-xs text-gray-400">Append-only file</p>
+                </div>
+              </div>
+              <p class="text-xs text-gray-500 mb-4">Complete command history. Best for disaster recovery.</p>
+              <div class="flex items-center justify-between">
+                <div>
+                  <span class="text-xs text-gray-500">Size:</span>
+                  <span class="text-lg font-bold text-purple-400 ml-2" id="aof-size">--</span>
+                </div>
+                <button onclick="downloadExport('aof')"
+                  class="px-4 py-2 bg-purple-600 hover:bg-purple-500 text-white text-sm font-semibold rounded-lg transition-all flex items-center gap-2">
+                  <span class="material-symbols-outlined text-base">download</span>
+                  Download
+                </button>
+              </div>
+            </div>
+
+            <!-- Full Export -->
+            <div
+              class="bg-gradient-to-br from-emerald-900/20 to-emerald-800/10 border border-emerald-700/30 rounded-xl p-5 hover:border-emerald-500/50 transition-all">
+              <div class="flex items-center gap-3 mb-3">
+                <div class="p-3 rounded-lg bg-emerald-600/20">
+                  <span class="material-symbols-outlined text-primary text-2xl">folder_zip</span>
+                </div>
+                <div>
+                  <h3 class="font-semibold text-white">Full Export</h3>
+                  <p class="text-xs text-gray-400">Complete database</p>
+                </div>
+              </div>
+              <p class="text-xs text-gray-500 mb-4">All database files including snapshots, logs, and stats.</p>
+              <div class="flex items-center justify-between">
+                <div>
+                  <span class="text-xs text-gray-500">Size:</span>
+                  <span class="text-lg font-bold text-primary ml-2" id="full-size">--</span>
+                </div>
+                <button onclick="downloadExport('full')"
+                  class="px-4 py-2 bg-primary hover:bg-emerald-600 text-white text-sm font-semibold rounded-lg transition-all flex items-center gap-2 shadow-lg shadow-primary/20">
+                  <span class="material-symbols-outlined text-base">download</span>
+                  Download
+                </button>
+              </div>
+            </div>
+
+          </div>
+
+          <div class="mt-4 pt-4 border-t border-gray-800/50 flex items-center justify-between">
+            <p class="text-xs text-gray-500 flex items-center gap-2">
+              <span class="material-symbols-outlined text-yellow-500 text-sm">lock</span>
+              Admin permission required to export data
+            </p>
+            <p class="text-xs text-gray-600">Last updated: <span id="export-timestamp">--</span></p>
+          </div>
+        </div>
+      </div>
+
+      {analytics_section}
+    </main>
+    <footer class="border-t border-gray-800 py-3 text-center text-xs text-gray-500 bg-surface/50">
+      <span class="text-gray-600">FenicDB Enterprise</span> • <span class="text-primary">SQLite Stats</span> • <span
+        class="text-gray-600">Real-time Dashboard</span>
+    </footer>
+  </div>
+  <script>
+    // Data history for ops chart
+    const opsHistory = Array(30).fill(0);
+    let lastCmds = 0;
+    let lastOps = 0;
+
+    function fmt(b) {
+      if (b < 1024) return b + 'B';
+      if (b < 1048576) return (b / 1024).toFixed(1) + 'KB';
+      if (b < 1073741824) return (b / 1048576).toFixed(1) + 'MB';
+      return (b / 1073741824).toFixed(2) + 'GB';
+    }
+
+    function buildPath(data, height, width) {
+      if (!data.length) return 'M0,' + height;
+      const max = Math.max(...data, 1);
+      const step = width / (data.length - 1);
+      let path = '';
+      data.forEach((val, i) => {
+        const x = i * step;
+        const y = height - (val / max) * (height * 0.85);
+        if (i === 0) path += 'M' + x + ',' + y;
+        else {
+          const prevX = (i - 1) * step;
+          const prevY = height - (data[i - 1] / max) * (height * 0.85);
+          const cpx = prevX + step / 2;
+          path += ' C' + cpx + ',' + prevY + ' ' + cpx + ',' + y + ' ' + x + ',' + y;
+        }
+      });
+      return path;
+    }
+
+    function buildAreaPath(data, height, width) {
+      const linePath = buildPath(data, height, width);
+      const step = width / (data.length - 1);
+      return linePath + ' L' + (data.length - 1) * step + ',' + height + ' L0,' + height + ' Z';
+    }
+
+    function updateChart(lineId, areaId, pointsId, data, color) {
+      const line = document.getElementById(lineId);
+      const area = document.getElementById(areaId);
+      const pointsGroup = document.getElementById(pointsId);
+
+      const width = 300;
+      const height = 100;
+      const linePath = buildPath(data, height, width);
+      const areaPath = buildAreaPath(data, height, width);
+
+      line.setAttribute('d', linePath);
+      area.setAttribute('d', areaPath);
+
+      // Update data points (only show last 5)
+      pointsGroup.innerHTML = '';
+      const max = Math.max(...data, 1);
+      const step = width / (data.length - 1);
+      data.slice(-5).forEach((val, idx) => {
+        const i = data.length - 5 + idx;
+        if (i < 0) return;
+        const x = i * step;
+        const y = height - (val / max) * (height * 0.85);
+        const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        circle.setAttribute('cx', x);
+        circle.setAttribute('cy', y);
+        circle.setAttribute('r', idx === 4 ? 5 : 3);
+        circle.setAttribute('fill', color);
+        circle.setAttribute('class', 'data-point');
+        circle.style.opacity = 0.3 + (idx / 5) * 0.7;
+        pointsGroup.appendChild(circle);
+      });
+    }
+
+    // WebSocket connection for real-time updates
+    let ws = null;
+    let wsRetries = 0;
+
+    function connectWebSocket() {
+      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      ws = new WebSocket(protocol + '//' + window.location.host + '/ws');
+
+      ws.onopen = () => {
+        console.log('🔌 WebSocket connected');
+        wsRetries = 0;
+        document.querySelector('.live-indicator')?.classList.add('connected');
+      };
+
+      ws.onmessage = (event) => {
+        try {
+          const data = JSON.parse(event.data);
+          if (data.stats) updateStats(data.stats);
+          if (data.commands) updateCommandsTable(data.commands);
+        } catch (e) {
+          console.error('WebSocket parse error:', e);
+        }
+      };
+
+      ws.onclose = () => {
+        console.log('WebSocket disconnected, falling back to polling');
+        document.querySelector('.live-indicator')?.classList.remove('connected');
+        // Retry connection after delay
+        if (wsRetries < 5) {
+          wsRetries++;
+          setTimeout(connectWebSocket, 2000);
+        } else {
+          // Fall back to polling
+          setInterval(update, 1000);
+          setInterval(updateCommands, 2000);
+        }
+      };
+
+      ws.onerror = () => ws.close();
+    }
+
+    function updateStats(d) {
+      document.getElementById('ops').textContent = d.ops.toLocaleString();
+      document.getElementById('cmds').textContent = d.cmds.toLocaleString();
+
+      // Update CPU cores badge if thread count changes
+      if (d.threads && d.threads !== serverThreadCount) {
+        serverThreadCount = d.threads;
+        const badge = document.getElementById('cpu-cores-badge');
+        if (badge) {
+          badge.textContent = serverThreadCount === 1 ? '1 core' : serverThreadCount + ' cores';
+        }
+      }
+
+      const cmdsDelta = d.cmds - lastCmds;
+      if (lastCmds > 0) {
+        document.getElementById('cmds-rate').textContent = '+' + cmdsDelta + '/s';
+      }
+      lastCmds = d.cmds;
+
+      const opsDelta = lastOps > 0 ? ((d.ops - lastOps) / Math.max(lastOps, 1) * 100).toFixed(0) : 0;
+      if (lastOps > 0) {
+        const trend = document.getElementById('ops-trend');
+        trend.textContent = (opsDelta >= 0 ? '+' : '') + opsDelta + '%';
+        trend.parentElement.className = opsDelta >= 0
+          ? 'trend-badge px-2 py-0.5 rounded-full text-xs text-green-400 flex items-center gap-1'
+          : 'px-2 py-0.5 rounded-full text-xs text-red-400 bg-red-900/20 flex items-center gap-1';
+      }
+      lastOps = d.ops;
+
+      opsHistory.shift();
+      opsHistory.push(d.ops);
+      updateChart('ops-line', 'ops-area', 'ops-points', opsHistory, '#10b981');
+
+      document.getElementById('cmds-formatted').textContent = d.cmds.toLocaleString() + ' commands';
+
+      // Memory: show process RAM / Docker limit
+      const dockerLimit = d.docker_mem_limit || 0;
+      const memStr = dockerLimit > 0 ? fmt(d.mem) + ' / ' + fmt(dockerLimit) : fmt(d.mem);
+      document.getElementById('mem').textContent = memStr;
+      const pct = dockerLimit > 0 ? Math.min(100, d.mem / dockerLimit * 100) : Math.min(100, d.mem / 1048576 * 10);
+      document.getElementById('mem-bar').style.width = pct + '%';
+
+      // Data Stored: show with storage_limit if set
+      const storageLimit = d.storage_limit || 0;
+      const dataMemStr = storageLimit > 0 ? fmt(d.data_mem || 0) + ' / ' + fmt(storageLimit) : fmt(d.data_mem || 0);
+      document.getElementById('data-mem').textContent = dataMemStr;
+      const dataPct = storageLimit > 0 ? Math.min(100, (d.data_mem || 0) / storageLimit * 100) : 0;
+      document.getElementById('data-bar').style.width = dataPct + '%';
+
+      // CPU Usage
+      const cpuPct = d.cpu || 0;
+      document.getElementById('cpu-usage').textContent = cpuPct.toFixed(1) + '%';
+      document.getElementById('cpu-bar').style.width = Math.min(100, cpuPct) + '%';
+
+      // Show core dropdown if multiple cores
+      const numCores = navigator.hardwareConcurrency || 1;
+      if (numCores > 1) {
+        const container = document.getElementById('cpu-core-dropdown-container');
+        if (container) container.style.display = 'inline-block';
+      }
+
+      document.getElementById('keys').textContent = d.keys.toLocaleString();
+      document.getElementById('conn').textContent = d.conn.toLocaleString();
+
+      const uptime = d.uptime;
+      let uptimeStr;
+      if (uptime < 60) uptimeStr = uptime + 's';
+      else if (uptime < 3600) uptimeStr = Math.floor(uptime / 60) + 'm ' + (uptime % 60) + 's';
+      else uptimeStr = Math.floor(uptime / 3600) + 'h ' + Math.floor((uptime % 3600) / 60) + 'm';
+      document.getElementById('uptime').textContent = uptimeStr;
+    }
+
+    function updateCommandsTable(cmds) {
+      const tbody = document.querySelector('tbody');
+      if (!cmds.length) {
+        tbody.innerHTML = '<tr><td colspan=\"4\" class=\"px-6 py-8 text-center text-gray-500\">No commands recorded yet</td></tr>';
+        return;
+      }
+      // Limit to 5 most recent commands
+      const displayCmds = cmds.slice(0, 5);
+      tbody.innerHTML = displayCmds.map(c => {
+        let agoStr;
+        if (c.ago < 60) agoStr = c.ago + 's ago';
+        else if (c.ago < 3600) agoStr = Math.floor(c.ago / 60) + 'm ago';
+        else agoStr = Math.floor(c.ago / 3600) + 'h ago';
+        // Mask command values: "SET key value" -> "SET *** ***"
+        const maskedCmd = maskCommand(c.cmd);
+        return `<tr class="hover:bg-gray-800/50 transition-colors"><td class="px-6 py-3 font-mono text-gray-300 truncate max-w-xs">${maskedCmd}</td><td class="px-6 py-3 text-right text-gray-400">-</td><td class="px-6 py-3 text-right text-gray-500">0</td><td class="px-6 py-3 text-right text-gray-500">${agoStr}</td></tr>`;
+      }).join('');
+    }
+
+    // Mask command values for privacy: "SET key value" -> "SET *** ***"
+    function maskCommand(cmd) {
+      const parts = cmd.split(' ');
+      if (parts.length <= 1) return cmd;
+      const cmdName = parts[0].toUpperCase();
+      const stars = parts.slice(1).map(() => '***').join(' ');
+      return cmdName + ' ' + stars;
+    }
+
+    // Fallback polling functions
+    async function update() {
+      try {
+        const r = await fetch('/stats');
+        updateStats(await r.json());
+      } catch (e) { console.error('Stats fetch error:', e); }
+    }
+
+    async function updateCommands() {
+      try {
+        const r = await fetch('/commands');
+        updateCommandsTable(await r.json());
+      } catch (e) { console.error('Commands fetch error:', e); }
+    }
+
+    // Start fast polling (200ms updates)
+    update();
+    updateCommands();
+    setInterval(update, 200);
+    setInterval(updateCommands, 1000);
+
+    // Export functions
+    async function loadExportInfo() {
+      try {
+        const res = await fetch('/export/info');
+        if (res.ok) {
+          const data = await res.json();
+          document.getElementById('export-size').textContent = data.size_human;
+          document.getElementById('export-files').textContent = '(' + data.file_count + ' files)';
+          document.getElementById('full-size').textContent = data.full_human || data.size_human;
+
+          // Use categorized download sizes from API (includes hex-encoding overhead)
+          document.getElementById('snapshot-size').textContent = data.snapshot_human || '0 B';
+          document.getElementById('aof-size').textContent = data.aof_human || '0 B';
+
+          // Update timestamp
+          const tsEl = document.getElementById('export-timestamp');
+          if (tsEl && data.timestamp) {
+            const date = new Date(data.timestamp * 1000);
+            tsEl.textContent = date.toLocaleTimeString();
+          }
+        }
+      } catch (e) {
+        console.error('Failed to load export info:', e);
+      }
+    }
+
+    function formatFileSize(bytes) {
+      if (bytes >= 1073741824) return (bytes / 1073741824).toFixed(2) + ' GB';
+      if (bytes >= 1048576) return (bytes / 1048576).toFixed(1) + ' MB';
+      if (bytes >= 1024) return (bytes / 1024).toFixed(1) + ' KB';
+      return bytes + ' B';
+    }
+
+    async function downloadExport(type = 'full') {
+      try {
+        const res = await fetch('/export/download?type=' + type);
+        if (res.status === 403) {
+          alert('Export requires Admin permission');
+          return;
+        }
+        if (!res.ok) {
+          alert('Export failed: ' + res.statusText);
+          return;
+        }
+        const blob = await res.blob();
+        const contentDisposition = res.headers.get('Content-Disposition');
+        let filename = 'fenicdb_export.fdb';
+        if (contentDisposition) {
+          const match = contentDisposition.match(/filename="(.+)"/);
+          if (match) filename = match[1];
+        }
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      } catch (e) {
+        alert('Export failed: ' + e.message);
+      }
+    }
+
+    // Load export info on page load and every 30 seconds
+    loadExportInfo();
+    setInterval(loadExportInfo, 30000);
+
+    // CPU cores count (updated from stats)
+    let serverThreadCount = 1;
+
+    // Analytics Modal Functions
+    let countdownInterval = null;
+    let analyticsEnabled = false;
+
+    function showAnalyticsWarning() {
+      document.getElementById('analytics-modal').classList.remove('hidden');
+      startCountdown();
+    }
+
+    function hideAnalyticsWarning() {
+      document.getElementById('analytics-modal').classList.add('hidden');
+      if (countdownInterval) clearInterval(countdownInterval);
+      resetCountdown();
+    }
+
+    function startCountdown() {
+      let seconds = 10;
+      const btn = document.getElementById('confirm-analytics-btn');
+      const text = document.getElementById('countdown-text');
+
+      countdownInterval = setInterval(() => {
+        seconds--;
+        text.textContent = `Wait ${seconds}s`;
+
+        if (seconds <= 0) {
+          clearInterval(countdownInterval);
+          btn.disabled = false;
+          btn.classList.remove('opacity-50', 'cursor-not-allowed', 'bg-red-600/50');
+          btn.classList.add('bg-red-600', 'hover:bg-red-500', 'cursor-pointer');
+          btn.innerHTML = '<span class="material-symbols-outlined text-sm">check</span><span>I Understand, Enable</span>';
+          btn.onclick = enableAnalytics;
+        }
+      }, 1000);
+    }
+
+    function resetCountdown() {
+      const btn = document.getElementById('confirm-analytics-btn');
+      const text = document.getElementById('countdown-text');
+      btn.disabled = true;
+      btn.classList.add('opacity-50', 'cursor-not-allowed', 'bg-red-600/50');
+      btn.classList.remove('bg-red-600', 'hover:bg-red-500', 'cursor-pointer');
+      btn.innerHTML = '<span class="material-symbols-outlined text-sm animate-spin">sync</span><span id="countdown-text">Wait 10s</span>';
+    }
+
+    function enableAnalytics() {
+      analyticsEnabled = true;
+      hideAnalyticsWarning();
+      document.getElementById('enable-analytics-btn').classList.add('hidden');
+      document.getElementById('analytics-panel').classList.remove('hidden');
+      loadAnalytics();
+      setInterval(loadAnalytics, 5000); // Update every 5 seconds
+    }
+
+    async function loadAnalytics() {
+      try {
+        const r = await fetch('/commands');
+        const cmds = await r.json();
+        updateTimeline(cmds);
+        updateDistribution(cmds);
+      } catch (e) { console.error('Analytics error:', e); }
+    }
+
+    function updateTimeline(cmds) {
+      const timeline = document.getElementById('command-timeline');
+      if (!cmds.length) {
+        timeline.innerHTML = '<div class="text-gray-500 text-sm text-center py-4">No commands recorded</div>';
+        return;
+      }
+      timeline.innerHTML = cmds.slice(0, 5).map(c => {
+        const now = new Date();
+        const execTime = new Date(now.getTime() - c.ago * 1000);
+        const timeStr = execTime.toLocaleTimeString();
+        const dateStr = execTime.toLocaleDateString();
+        return `<div class="flex items-start gap-3 p-2 rounded-lg hover:bg-gray-800/30">
+      <div class="w-2 h-2 rounded-full bg-purple-400 mt-2 flex-shrink-0"></div>
+      <div class="flex-1 min-w-0">
+        <p class="font-mono text-sm text-gray-200 truncate">${c.cmd}</p>
+        <p class="text-xs text-gray-500">${dateStr} ${timeStr}</p>
+      </div>
+      <span class="text-xs text-gray-600">${c.ago}s ago</span>
+    </div>`;
+      }).join('');
+    }
+
+    function updateDistribution(cmds) {
+      const dist = document.getElementById('command-distribution');
+      if (!cmds.length) {
+        dist.innerHTML = '<div class="text-gray-500 text-sm text-center py-4">No commands to analyze</div>';
+        return;
+      }
+
+      // Count command types
+      const counts = {};
+      cmds.forEach(c => {
+        const type = c.cmd.split(' ')[0].toUpperCase();
+        counts[type] = (counts[type] || 0) + 1;
+      });
+
+      const total = cmds.length;
+      const colors = ['bg-purple-500', 'bg-blue-500', 'bg-green-500', 'bg-amber-500', 'bg-red-500'];
+
+      dist.innerHTML = Object.entries(counts)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 5)
+        .map(([cmd, count], i) => {
+          const pct = Math.round(count / total * 100);
+          return `<div>
+        <div class="flex justify-between text-sm mb-1">
+          <span class="font-mono text-gray-300">${cmd}</span>
+          <span class="text-gray-400">${count} (${pct}%)</span>
+        </div>
+        <div class="w-full bg-gray-800 rounded-full h-2">
+          <div class="${colors[i % colors.length]} h-2 rounded-full transition-all" style="width:${pct}%"></div>
+        </div>
+      </div>`;
+        }).join('');
+    }
+
+    function scrollToAnalytics() {
+      const section = document.getElementById('analytics');
+      section.classList.remove('hidden');
+      section.scrollIntoView({ behavior: 'smooth' });
+    }
+  </script>
+</body>
+
+</html>

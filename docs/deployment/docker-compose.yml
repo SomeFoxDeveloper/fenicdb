@@ -1,0 +1,68 @@
+version: '3.8'
+
+services:
+  fenicdb:
+    image: fenicdb:latest
+    container_name: fenicdb
+    restart: unless-stopped
+    
+    ports:
+      - "6379:6379"    # Redis protocol
+      - "6380:6380"    # TLS (if enabled)
+      - "8081:8081"    # Dashboard
+    
+    environment:
+      - FENICDB_BIND=0.0.0.0
+      - FENICDB_PORT=6379
+      - FENICDB_DASHBOARD_MODE=true
+      - FENICDB_PASSWORD=${FENICDB_PASSWORD:-changeme}
+      - FENICDB_THREADS=4
+      - FENICDB_AOF_PATH=/data/appendonly.aof
+      - FENICDB_ALLOWED_IPS=172.0.0.0/8,10.0.0.0/8
+      - RUST_LOG=info
+    
+    volumes:
+      - fenicdb-data:/data
+      - ./config:/config:ro
+    
+    networks:
+      - fenicdb-net
+    
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8081/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    
+    # Resource limits
+    deploy:
+      resources:
+        limits:
+          cpus: '4'
+          memory: 2G
+        reservations:
+          cpus: '2'
+          memory: 512M
+    
+    # Security
+    security_opt:
+      - no-new-privileges:true
+    read_only: false
+    tmpfs:
+      - /tmp
+    
+    # Logging
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  fenicdb-data:
+    driver: local
+
+networks:
+  fenicdb-net:
+    driver: bridge

@@ -1,0 +1,43 @@
+# FenicDB Configuration File
+# Copy to /etc/fenicdb/fenicdb.conf or ./fenicdb.conf
+# Or set FENICDB_CONFIG=/path/to/config.toml
+
+[server]
+# Port for Redis protocol (default: 6379)
+db_port = 6379
+
+# Port for dashboard (default: 8081)
+dashboard_port = 8081
+
+# Bind address (default: 0.0.0.0)
+bind = "0.0.0.0"
+
+[security]
+# IP addresses/CIDR ranges allowed to access dashboard (port 8081)
+# Empty = allow all IPs
+# Examples:
+#   - "127.0.0.1"         (single IP)
+#   - "192.168.1.0/24"    (CIDR range)
+#   - "10.0.0.0/8"        (large CIDR range)
+dashboard_allowed_ips = [
+    # "127.0.0.1",
+    # "192.168.1.0/24",
+]
+
+# IP addresses/CIDR ranges allowed to connect to database (port 6379)
+# Empty = allow all IPs
+db_allowed_ips = [
+    # "127.0.0.1",
+    # "10.0.0.0/8",
+    # "192.168.0.0/16",
+]
+
+# Silent drop mode (stealth mode)
+# If true: blocked IPs get NO response (connection just closes)
+# If false (default): blocked IPs get "403 Forbidden" response
+silent_drop_blocked = false
+
+# Query timeout in milliseconds (0 = no timeout)
+# Reject queries taking longer than this to prevent abuse
+# Examples: 1 = ultra-strict 1ms, 10 = normal, 100 = lenient
+query_timeout_ms = 0

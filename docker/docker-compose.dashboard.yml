@@ -1,0 +1,34 @@
+# =====================================================
+# FenicDB Dashboard - Docker Compose
+# Dashboard is built into FenicDB server on port 8081
+# =====================================================
+
+services:
+  # FenicDB Server (includes built-in dashboard)
+  fenicdb:
+    build: .
+    container_name: fenicdb-server
+    privileged: true
+    security_opt:
+      - seccomp:unconfined
+    ports:
+      - "6379:6379"   # Redis protocol
+      - "8081:8081"   # Dashboard UI
+    environment:
+      - FENICDB_THREADS=4
+      - FENICDB_CLUSTER_NAME=Local
+      - FENICDB_CLUSTER_REGION=Default
+      - FENICDB_DASHBOARD_MODE=true
+      - FENICDB_COMPRESSION=true
+      - FENICDB_COMPRESSION_LEVEL=9
+    volumes:
+      - fenicdb-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "echo > /dev/tcp/127.0.0.1/6379 || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+
+volumes:
+  fenicdb-data:

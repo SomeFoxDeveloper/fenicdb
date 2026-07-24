@@ -1,0 +1,51 @@
+[Unit]
+Description=FenicDB - High-Performance Key-Value Database
+After=network.target
+
+[Service]
+Type=simple
+User=fenicdb
+Group=fenicdb
+WorkingDirectory=/opt/fenicdb
+
+# Security hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/fenicdb/data
+ProtectControlGroups=true
+ProtectKernelModules=true
+ProtectKernelTunables=true
+RestrictRealtime=true
+RestrictNamespaces=true
+
+# Resource limits
+LimitNOFILE=65536
+LimitMEMLOCK=infinity
+MemoryMax=4G
+TasksMax=4096
+
+# Environment
+Environment="RUST_LOG=info"
+Environment="FENICDB_PORT=6379"
+Environment="FENICDB_PASSWORD=SET_YOUR_SECURE_PASSWORD_HERE"
+Environment="FENICDB_AOF_PATH=/opt/fenicdb/data/appendonly.aof"
+Environment="FENICDB_STATS_DB_PATH=/opt/fenicdb/data/fenicdb_stats.db"
+Environment="FENICDB_DASHBOARD_MODE=true"
+Environment="FENICDB_DASHBOARD_PORT=8081"
+
+# TLS Configuration (uncomment to enable)
+#Environment="FENICDB_TLS=true"
+#Environment="FENICDB_TLS_CERT=/opt/fenicdb/certs/cert.pem"
+#Environment="FENICDB_TLS_KEY=/opt/fenicdb/certs/key.pem"
+
+ExecStart=/opt/fenicdb/fenicdb
+Restart=always
+RestartSec=5s
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=fenicdb
+
+[Install]
+WantedBy=multi-user.target

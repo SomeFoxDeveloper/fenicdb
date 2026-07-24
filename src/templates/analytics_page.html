@@ -1,0 +1,2942 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Analytics - FenicDB</title>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+        rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght@400&display=swap"
+        rel="stylesheet" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js with zoom plugin for interactive graphs -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-zoom"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation"></script>
+    <script>tailwind.config = { darkMode: "class", theme: { extend: { colors: { primary: "#10b981", "bg-dark": "#0e1016", "surface": "#181a21", "surface-dark": "#12141a" }, fontFamily: { sans: ["Inter", "sans-serif"], mono: ["JetBrains Mono", "monospace"] } } } }</script>
+    <style>
+        .metric-card {
+            background: linear-gradient(145deg, #181a21 0%, #12141a 100%);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            transition: all 0.3s ease;
+        }
+
+        .metric-card:hover {
+            border-color: rgba(16, 185, 129, 0.3);
+            transform: translateY(-2px);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        }
+
+        .throughput-bar {
+            animation: growBar 0.8s ease-out forwards;
+            transform-origin: bottom;
+        }
+
+        @keyframes growBar {
+            from {
+                transform: scaleY(0);
+            }
+
+            to {
+                transform: scaleY(1);
+            }
+        }
+
+        /* Alert Banner Styles */
+        .alert-banner {
+            animation: slideDown 0.3s ease-out;
+        }
+
+        @keyframes slideDown {
+            from {
+                transform: translateY(-100%);
+                opacity: 0;
+            }
+
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+
+        .alert-warning {
+            background: linear-gradient(135deg, rgba(234, 179, 8, 0.15) 0%, rgba(234, 179, 8, 0.05) 100%);
+            border: 1px solid rgba(234, 179, 8, 0.3);
+        }
+
+        .alert-critical {
+            background: linear-gradient(135deg, rgba(239, 68, 68, 0.15) 0%, rgba(239, 68, 68, 0.05) 100%);
+            border: 1px solid rgba(239, 68, 68, 0.3);
+        }
+
+        /* Comparison Badge Styles */
+        .comparison-badge {
+            font-size: 10px;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-weight: 500;
+        }
+
+        .comparison-up {
+            background: rgba(16, 185, 129, 0.2);
+            color: #10b981;
+        }
+
+        .comparison-down {
+            background: rgba(239, 68, 68, 0.2);
+            color: #ef4444;
+        }
+
+        /* Mobile Responsiveness */
+        @media (max-width: 1024px) {
+            .sidebar {
+                transform: translateX(-100%);
+                transition: transform 0.3s ease;
+                z-index: 50;
+            }
+
+            .sidebar.open {
+                transform: translateX(0);
+            }
+
+            .main-content {
+                margin-left: 0 !important;
+            }
+
+            .mobile-menu-btn {
+                display: flex !important;
+            }
+
+            .sidebar-overlay {
+                display: block;
+                position: fixed;
+                inset: 0;
+                background: rgba(0, 0, 0, 0.5);
+                z-index: 45;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .header-controls {
+                flex-wrap: wrap;
+                gap: 8px;
+            }
+
+            .date-inputs {
+                display: none;
+            }
+
+            .stats-grid {
+                grid-template-columns: repeat(2, 1fr) !important;
+            }
+
+            .chart-grid {
+                grid-template-columns: 1fr !important;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .stats-grid {
+                grid-template-columns: 1fr !important;
+            }
+
+            .metric-card {
+                padding: 12px !important;
+            }
+
+            .touch-button {
+                min-height: 44px;
+                min-width: 44px;
+            }
+        }
+    </style>
+</head>
+
+<body class="bg-bg-dark text-gray-100 font-sans min-h-screen flex overflow-x-hidden">
+    <aside class="w-56 bg-surface-dark border-r border-gray-800 flex flex-col fixed h-screen">
+        <div class="h-14 flex items-center px-5 border-b border-gray-800">
+            <div class="w-6 h-6 rounded bg-primary flex items-center justify-center text-white font-bold text-xs mr-2">F
+            </div>
+            <span class="text-lg font-bold text-white">FenicDB</span>
+        </div>
+        <nav class="flex-1 px-3 py-4 space-y-1">
+            <a class="flex items-center px-3 py-2 text-sm font-medium rounded text-gray-400 hover:bg-gray-800" href="/">
+                <span class="material-symbols-outlined mr-3 text-lg text-gray-500">dashboard</span>Overview</a>
+            <a class="flex items-center px-3 py-2 text-sm font-medium rounded text-gray-400 hover:bg-gray-800"
+                href="/security">
+                <span class="material-symbols-outlined mr-3 text-lg text-gray-500">security</span>Security</a>
+            <a class="flex items-center px-3 py-2 text-sm font-medium rounded bg-gray-800 text-white" href="/analytics">
+                <span class="material-symbols-outlined mr-3 text-lg text-primary">analytics</span>Analytics</a>
+        </nav>
+        <div class="p-4 border-t border-gray-800">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center">
+                    <div
+                        class="h-8 w-8 rounded-full bg-gradient-to-br from-primary to-blue-500 flex items-center justify-center text-xs font-medium text-white shadow-lg">
+                        AD</div>
+                    <div class="ml-3">
+                        <p class="text-sm font-medium text-white">Admin</p>
+                        <p class="text-xs text-gray-500">v1</p>
+                    </div>
+                </div>
+                <a href="/logout"
+                    class="p-2 rounded-lg hover:bg-gray-800 text-gray-400 hover:text-red-400 transition-colors"
+                    title="Logout">
+                    <span class="material-symbols-outlined text-lg">logout</span>
+                </a>
+            </div>
+        </div>
+    </aside>
+
+    <div class="flex-1 flex flex-col ml-56">
+        <header
+            class="h-14 bg-surface/80 backdrop-blur-md border-b border-gray-800 flex items-center justify-between px-6 sticky top-0 z-40">
+            <div class="flex items-center text-sm">
+                <span class="text-gray-400">Production</span>
+                <span class="material-symbols-outlined text-gray-600 mx-2 text-sm">chevron_right</span>
+                <span class="font-medium text-white">{cluster_name}</span>
+                <span class="material-symbols-outlined text-gray-600 mx-2 text-sm">chevron_right</span>
+                <span class="font-medium text-primary">Analytics</span>
+            </div>
+            <div class="flex items-center gap-3">
+                <!-- From Date -->
+                <div class="flex items-center gap-2">
+                    <span class="text-xs text-gray-500">From:</span>
+                    <input type="datetime-local" id="date-from"
+                        class="bg-surface border border-gray-700 rounded px-2 py-1 text-white text-xs focus:border-primary focus:outline-none w-40"
+                        onchange="applyDateRange()">
+                </div>
+                <!-- To Date -->
+                <div class="flex items-center gap-2">
+                    <span class="text-xs text-gray-500">To:</span>
+                    <input type="datetime-local" id="date-to"
+                        class="bg-surface border border-gray-700 rounded px-2 py-1 text-white text-xs focus:border-primary focus:outline-none w-40"
+                        onchange="applyDateRange()">
+                </div>
+                <!-- Quick Presets -->
+                <div class="relative">
+                    <button id="time-range-btn" onclick="toggleTimeDropdown()"
+                        class="px-3 py-1.5 bg-surface rounded text-gray-300 text-sm hover:bg-gray-800 flex items-center gap-2 border border-gray-700">
+                        <span class="material-symbols-outlined text-sm text-primary">schedule</span>
+                        <span id="time-range-label">Presets</span>
+                        <span class="material-symbols-outlined text-sm text-gray-500">expand_more</span>
+                    </button>
+                    <div id="time-dropdown"
+                        class="hidden absolute right-0 top-full mt-1 bg-surface border border-gray-700 rounded shadow-xl z-50 min-w-[150px]">
+                        <div class="p-2 space-y-1">
+                            <button onclick="setTimeRange('1h', 'Last 1h')"
+                                class="w-full px-3 py-2 text-left text-sm text-gray-300 hover:bg-gray-800 rounded">Last
+                                1 Hour</button>
+                            <button onclick="setTimeRange('6h', 'Last 6h')"
+                                class="w-full px-3 py-2 text-left text-sm text-gray-300 hover:bg-gray-800 rounded">Last
+                                6 Hours</button>
+                            <button onclick="setTimeRange('24h', 'Last 24h')"
+                                class="w-full px-3 py-2 text-left text-sm text-gray-300 hover:bg-gray-800 rounded">Last
+                                24 Hours</button>
+                            <button onclick="setTimeRange('7d', 'Last 7d')"
+                                class="w-full px-3 py-2 text-left text-sm text-gray-300 hover:bg-gray-800 rounded">Last
+                                7 Days</button>
+                            <button onclick="setTimeRange('all', 'All')"
+                                class="w-full px-3 py-2 text-left text-sm text-gray-300 hover:bg-gray-800 rounded">All
+                                Time</button>
+                        </div>
+                    </div>
+                </div>
+                <!-- Export Buttons -->
+                <div class="relative">
+                    <button id="export-btn" onclick="toggleExportDropdown()"
+                        class="px-3 py-1.5 bg-surface rounded text-gray-300 text-sm hover:bg-gray-800 flex items-center gap-2 border border-gray-700 touch-button">
+                        <span class="material-symbols-outlined text-sm text-blue-400">download</span>
+                        <span class="hidden sm:inline">Export</span>
+                        <span class="material-symbols-outlined text-sm text-gray-500">expand_more</span>
+                    </button>
+                    <div id="export-dropdown"
+                        class="hidden absolute right-0 top-full mt-1 bg-surface border border-gray-700 rounded shadow-xl z-50 min-w-[200px]">
+                        <div class="p-2 space-y-1">
+                            <div class="text-xs text-gray-500 px-2 py-1 border-b border-gray-700 mb-1">Full Export</div>
+                            <button onclick="exportFullCSV()"
+                                class="w-full px-3 py-2 text-left text-sm text-gray-300 hover:bg-gray-800 rounded flex items-center gap-2">
+                                <span class="material-symbols-outlined text-sm text-green-400">table_chart</span>
+                                Full Report (CSV)
+                            </button>
+                            <button onclick="exportFullJSON()"
+                                class="w-full px-3 py-2 text-left text-sm text-gray-300 hover:bg-gray-800 rounded flex items-center gap-2">
+                                <span class="material-symbols-outlined text-sm text-yellow-400">data_object</span>
+                                Full Report (JSON)
+                            </button>
+                            <div class="text-xs text-gray-500 px-2 py-1 border-b border-gray-700 mt-2 mb-1">Individual
+                                Exports</div>
+                            <button onclick="exportCpuRamHistory()"
+                                class="w-full px-3 py-2 text-left text-sm text-gray-300 hover:bg-gray-800 rounded flex items-center gap-2">
+                                <span class="material-symbols-outlined text-sm text-blue-400">monitoring</span>
+                                CPU/RAM History
+                            </button>
+                            <button onclick="exportLatencyHistogram()"
+                                class="w-full px-3 py-2 text-left text-sm text-gray-300 hover:bg-gray-800 rounded flex items-center gap-2">
+                                <span class="material-symbols-outlined text-sm text-purple-400">timer</span>
+                                Latency Histogram
+                            </button>
+                            <button onclick="exportSlowQueries()"
+                                class="w-full px-3 py-2 text-left text-sm text-gray-300 hover:bg-gray-800 rounded flex items-center gap-2">
+                                <span class="material-symbols-outlined text-sm text-red-400">warning</span>
+                                Slow Queries
+                            </button>
+                            <button onclick="exportCommands()"
+                                class="w-full px-3 py-2 text-left text-sm text-gray-300 hover:bg-gray-800 rounded flex items-center gap-2">
+                                <span class="material-symbols-outlined text-sm text-cyan-400">terminal</span>
+                                Command Log
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <button onclick="loadAnalytics()"
+                    class="p-1.5 bg-surface rounded text-gray-400 hover:bg-gray-800 hover:text-white border border-gray-700 touch-button">
+                    <span class="material-symbols-outlined text-lg">refresh</span>
+                </button>
+                <a href="/"
+                    class="px-3 py-1.5 bg-surface rounded text-gray-300 text-sm hover:bg-gray-800 flex items-center gap-2 border border-gray-700 touch-button">
+                    <span class="material-symbols-outlined text-sm">arrow_back</span><span
+                        class="hidden sm:inline">Back</span>
+                </a>
+            </div>
+        </header>
+
+        <!-- Alert Banner Container -->
+        <div id="alert-container" class="hidden"></div>
+
+        <main class="flex-1 overflow-y-auto p-6 bg-bg-dark">
+            <!-- Header -->
+            <div class="mb-6">
+                <h1 class="text-2xl font-bold text-white">Graph Analytics</h1>
+                <p class="text-sm text-gray-400">Command execution history & performance metrics</p>
+            </div>
+
+            <!-- Top Stats Row -->
+            <div class="grid grid-cols-4 gap-4 mb-6 stats-grid">
+                <div class="metric-card rounded-xl p-4">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs text-gray-500 uppercase tracking-wider">Total Commands</span>
+                        <span class="material-symbols-outlined text-primary text-lg">terminal</span>
+                    </div>
+                    <div class="text-3xl font-bold text-white" id="stat-total">-</div>
+                    <div class="text-xs text-gray-500 mt-1" id="stat-total-info">Loading...</div>
+                </div>
+                <div class="metric-card rounded-xl p-4">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs text-gray-500 uppercase tracking-wider">Keys Stored</span>
+                        <span class="material-symbols-outlined text-blue-400 text-lg">key</span>
+                    </div>
+                    <div class="text-3xl font-bold text-white" id="stat-keys">-</div>
+                    <div class="text-xs text-gray-500 mt-1" id="stat-keys-info">Loading...</div>
+                </div>
+                <div class="metric-card rounded-xl p-4">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs text-gray-500 uppercase tracking-wider">Ops/Second</span>
+                        <span class="material-symbols-outlined text-primary text-lg">speed</span>
+                    </div>
+                    <div class="text-3xl font-bold text-white" id="stat-ops">-</div>
+                    <div class="text-xs text-gray-500 mt-1" id="stat-ops-info">Loading...</div>
+                </div>
+                <div class="metric-card rounded-xl p-4">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs text-gray-500 uppercase tracking-wider">Memory Used</span>
+                        <span class="material-symbols-outlined text-orange-400 text-lg">memory</span>
+                    </div>
+                    <div class="text-3xl font-bold text-white" id="stat-mem">-</div>
+                    <div class="text-xs text-gray-500 mt-1" id="stat-mem-info">Loading...</div>
+                </div>
+            </div>
+
+            <!-- CPU Load Graph -->
+            <div class="metric-card rounded-xl p-5 mb-6">
+                <div class="flex items-center justify-between mb-4">
+                    <h4 class="text-sm font-semibold text-white uppercase flex items-center gap-2">
+                        <span class="material-symbols-outlined text-primary text-lg">monitoring</span>
+                        CPU Usage History
+                    </h4>
+                    <span class="text-xs text-gray-400" id="cpu-current">Current: 0.00 load</span>
+                </div>
+                <div class="relative h-40 bg-gray-900/50 rounded-lg overflow-hidden">
+                    <canvas id="cpu-graph" class="w-full h-full"></canvas>
+                    <!-- Y-axis labels -->
+                    <div class="absolute left-2 top-1 text-xs text-gray-500">High</div>
+                    <div class="absolute left-2 bottom-1 text-xs text-gray-500">0</div>
+                </div>
+                <div class="flex justify-between text-xs text-gray-500 mt-2" id="cpu-time-labels">
+                    <span id="cpu-time-start">-</span>
+                    <span id="cpu-time-mid">-</span>
+                    <span id="cpu-time-end">-</span>
+                </div>
+                <!-- Data availability notice -->
+                <div class="text-xs text-gray-500 mt-3 flex items-center gap-2 border-t border-gray-800 pt-3"
+                    id="data-availability">
+                    <span class="material-symbols-outlined text-sm text-yellow-500">info</span>
+                    <span id="data-notice">Data collection started: Loading...</span>
+                </div>
+            </div>
+
+            <!-- RAM Usage History Graph -->
+            <div class="metric-card rounded-xl p-5 mb-6">
+                <div class="flex items-center justify-between mb-4">
+                    <h4 class="text-sm font-semibold text-white uppercase flex items-center gap-2">
+                        <span class="material-symbols-outlined text-blue-400 text-lg">memory</span>
+                        RAM Usage History
+                    </h4>
+                    <span class="text-xs text-gray-400" id="ram-current">Current: 0 MB</span>
+                </div>
+                <div class="relative h-32 bg-gray-900/50 rounded-lg overflow-hidden">
+                    <canvas id="ram-graph" class="w-full h-full"></canvas>
+                </div>
+                <div class="flex justify-between text-xs text-gray-500 mt-2">
+                    <span id="ram-time-start">-</span>
+                    <span id="ram-time-mid">-</span>
+                    <span id="ram-time-end">-</span>
+                </div>
+                <!-- Data availability notice -->
+                <div class="text-xs text-gray-500 mt-3 flex items-center gap-2 border-t border-gray-800 pt-3">
+                    <span class="material-symbols-outlined text-sm text-yellow-500">info</span>
+                    <span id="ram-data-notice">Data collection started: Loading...</span>
+                </div>
+            </div>
+
+            <!-- Database Size History Graph -->
+            <div class="metric-card rounded-xl p-5 mb-6">
+                <div class="flex items-center justify-between mb-4">
+                    <h4 class="text-sm font-semibold text-white uppercase flex items-center gap-2">
+                        <span class="material-symbols-outlined text-purple-400 text-lg">hard_drive</span>
+                        Database Size History
+                    </h4>
+                    <span class="text-xs text-gray-400" id="disk-current">Current: 0 GB</span>
+                </div>
+                <div class="relative h-32 bg-gray-900/50 rounded-lg overflow-hidden">
+                    <canvas id="disk-graph" class="w-full h-full"></canvas>
+                </div>
+                <div class="flex justify-between text-xs text-gray-500 mt-2">
+                    <span id="disk-time-start">-</span>
+                    <span id="disk-time-mid">-</span>
+                    <span id="disk-time-end">-</span>
+                </div>
+                <!-- Data availability notice -->
+                <div class="text-xs text-gray-500 mt-3 flex items-center gap-2 border-t border-gray-800 pt-3">
+                    <span class="material-symbols-outlined text-sm text-yellow-500">info</span>
+                    <span id="disk-data-notice">Data collection started: Loading...</span>
+                </div>
+            </div>
+
+
+
+            <!-- Latency Histogram -->
+            <div class="metric-card rounded-xl p-5 mb-6">
+                <div class="flex items-center justify-between mb-4">
+                    <h4 class="text-sm font-semibold text-white uppercase flex items-center gap-2">
+                        <span class="material-symbols-outlined text-cyan-400 text-lg">speed</span>
+                        Latency Histogram
+                    </h4>
+                    <span class="text-xs text-gray-500">Response time percentiles (Î¼s)</span>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm">
+                        <thead>
+                            <tr class="text-gray-400 text-xs uppercase border-b border-gray-700">
+                                <th class="text-left py-2 px-3">Command</th>
+                                <th class="text-right py-2 px-3">Count</th>
+                                <th class="text-right py-2 px-3">Avg</th>
+                                <th class="text-right py-2 px-3">p50</th>
+                                <th class="text-right py-2 px-3">p95</th>
+                                <th class="text-right py-2 px-3">p99</th>
+                            </tr>
+                        </thead>
+                        <tbody id="latency-table">
+                            <tr>
+                                <td colspan="6" class="text-center py-4 text-gray-500">Loading...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="text-xs text-gray-500 mt-3 flex items-center gap-2 border-t border-gray-800 pt-3">
+                    <span class="material-symbols-outlined text-sm text-cyan-500">info</span>
+                    <span>Latency data is recorded for each command execution.</span>
+                </div>
+            </div>
+
+            <!-- Slow Queries -->
+            <div class="metric-card rounded-xl p-5 mb-6">
+                <div class="flex items-center justify-between mb-4">
+                    <h4 class="text-sm font-semibold text-white uppercase flex items-center gap-2">
+                        <span class="material-symbols-outlined text-red-400 text-lg">warning</span>
+                        Slow Queries
+                    </h4>
+                    <span class="text-xs text-gray-500">Queries exceeding 1ms threshold</span>
+                </div>
+                <div class="overflow-x-auto max-h-64 overflow-y-auto">
+                    <table class="w-full text-sm">
+                        <thead class="sticky top-0 bg-gray-900">
+                            <tr class="text-gray-400 text-xs uppercase border-b border-gray-700">
+                                <th class="text-left py-2 px-3">Command</th>
+                                <th class="text-right py-2 px-3">Latency (Î¼s)</th>
+                                <th class="text-right py-2 px-3">Time</th>
+                            </tr>
+                        </thead>
+                        <tbody id="slow-queries-table">
+                            <tr>
+                                <td colspan="3" class="text-center py-4 text-gray-500">No slow queries recorded</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="text-xs text-gray-500 mt-3 flex items-center gap-2 border-t border-gray-800 pt-3">
+                    <span class="material-symbols-outlined text-sm text-red-500">info</span>
+                    <span>Queries taking longer than 1ms (1000Î¼s) are logged here.</span>
+                </div>
+            </div>
+
+            <!-- Command History Chart -->
+            <div class="metric-card rounded-xl p-5 mb-6">
+                <div class="flex items-center justify-between mb-4">
+                    <h4 class="text-sm font-semibold text-white uppercase flex items-center gap-2">
+                        <span class="material-symbols-outlined text-blue-400 text-lg">timeline</span>
+                        Command History
+                    </h4>
+                    <span class="text-xs text-gray-400" id="history-cmd-types">Loading...</span>
+                </div>
+                <div class="relative h-64 bg-gray-900/50 rounded-lg overflow-hidden">
+                    <canvas id="command-history-chart" class="w-full h-full"></canvas>
+                </div>
+                <div class="text-xs text-gray-500 mt-3 flex items-center gap-2 border-t border-gray-800 pt-3">
+                    <span class="material-symbols-outlined text-sm text-blue-500">info</span>
+                    <span id="history-data-notice">Command counts are aggregated every 30 seconds.</span>
+                </div>
+            </div>
+
+            <!-- Command Distribution Chart -->
+            <div class="metric-card rounded-xl p-5 mb-6">
+                <div class="flex items-center justify-between mb-4">
+                    <h4 class="text-sm font-semibold text-white uppercase flex items-center gap-2">
+                        <span class="material-symbols-outlined text-green-400 text-lg">pie_chart</span>
+                        Command Distribution
+                    </h4>
+                    <span class="text-xs text-gray-400" id="cmd-count">Loading...</span>
+                </div>
+                <div class="relative h-64 bg-gray-900/50 rounded-lg overflow-hidden">
+                    <canvas id="command-distribution-chart" class="w-full h-full"></canvas>
+                </div>
+                <div class="text-xs text-gray-500 mt-3 flex items-center gap-2 border-t border-gray-800 pt-3">
+                    <span class="material-symbols-outlined text-sm text-green-500">info</span>
+                    <span id="distribution-data-notice">Distribution of command types in selected time range.</span>
+                </div>
+            </div>
+
+            <!-- Compression Analytics -->
+            <div class="metric-card rounded-xl p-5 mb-6">
+                <div class="flex items-center justify-between mb-4 cursor-pointer" onclick="toggleCompressionChart()">
+                    <h4 class="text-sm font-semibold text-white uppercase flex items-center gap-2">
+                        <span class="material-symbols-outlined text-purple-400 text-lg">compress</span>
+                        Compression Analytics
+                        <span class="material-symbols-outlined text-gray-500 text-sm transition-transform"
+                            id="comp-expand-icon">expand_more</span>
+                    </h4>
+                    <span id="compression-status"
+                        class="text-xs px-2 py-1 rounded bg-gray-700 text-gray-400">Checking...</span>
+                </div>
+                <div class="grid grid-cols-2 md:grid-cols-5 gap-4 mb-4">
+                    <div class="bg-gray-800/50 rounded-lg p-4 text-center">
+                        <div class="text-2xl font-bold text-white" id="comp-original">0</div>
+                        <div class="text-xs text-gray-400 mt-1">Original Size</div>
+                    </div>
+                    <div class="bg-gray-800/50 rounded-lg p-4 text-center">
+                        <div class="text-2xl font-bold text-cyan-400" id="comp-compressed">0</div>
+                        <div class="text-xs text-gray-400 mt-1">Stored Size</div>
+                    </div>
+                    <div class="bg-gray-800/50 rounded-lg p-4 text-center">
+                        <div class="text-2xl font-bold text-green-400" id="comp-saved">0</div>
+                        <div class="text-xs text-gray-400 mt-1">Space Saved</div>
+                    </div>
+                    <div class="bg-gray-800/50 rounded-lg p-4 text-center">
+                        <div class="text-2xl font-bold text-blue-400" id="comp-ratio">0%</div>
+                        <div class="text-xs text-gray-400 mt-1">Compression Ratio</div>
+                    </div>
+                    <div class="bg-gray-800/50 rounded-lg p-4 text-center">
+                        <div class="text-2xl font-bold text-purple-400" id="comp-level">1</div>
+                        <div class="text-xs text-gray-400 mt-1">Level (1-9)</div>
+                    </div>
+                </div>
+
+                <!-- Collapsible Chart Section -->
+                <div id="compression-chart-section" class="hidden border-t border-gray-800 pt-4 mt-4">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <!-- Compression Ratio Doughnut -->
+                        <div class="bg-gray-800/30 rounded-lg p-4">
+                            <h5 class="text-xs text-gray-400 uppercase mb-3 flex items-center gap-2">
+                                <span class="material-symbols-outlined text-sm">donut_large</span>
+                                Storage Efficiency
+                            </h5>
+                            <div class="relative h-48">
+                                <canvas id="compression-doughnut-chart"></canvas>
+                            </div>
+                            <div class="text-center mt-2">
+                                <span class="text-xs text-gray-500" id="comp-doughnut-label">Original vs
+                                    Compressed</span>
+                            </div>
+                        </div>
+                        <!-- Operations Bar Chart -->
+                        <div class="bg-gray-800/30 rounded-lg p-4">
+                            <h5 class="text-xs text-gray-400 uppercase mb-3 flex items-center gap-2">
+                                <span class="material-symbols-outlined text-sm">bar_chart</span>
+                                Operations Breakdown
+                            </h5>
+                            <div class="relative h-48">
+                                <canvas id="compression-bar-chart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- Compression Progress Bar -->
+                    <div class="mt-4 bg-gray-800/30 rounded-lg p-4">
+                        <div class="flex justify-between items-center mb-2">
+                            <span class="text-xs text-gray-400">Data Reduction</span>
+                            <span class="text-sm font-medium text-green-400" id="comp-progress-text">0% saved</span>
+                        </div>
+                        <div class="w-full bg-gray-700 rounded-full h-3 overflow-hidden">
+                            <div class="h-full rounded-full transition-all duration-500 flex">
+                                <div id="comp-progress-compressed" class="bg-green-500 h-full" style="width: 0%"></div>
+                                <div id="comp-progress-saved" class="bg-purple-500 h-full" style="width: 0%"></div>
+                            </div>
+                        </div>
+                        <div class="flex justify-between mt-1 text-xs text-gray-500">
+                            <span>Compressed Data</span>
+                            <span>Space Saved</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-4">
+                    <div class="bg-gray-800/30 rounded-lg p-3">
+                        <div class="flex justify-between items-center">
+                            <span class="text-xs text-gray-400">Compressions</span>
+                            <span class="text-sm font-medium text-white" id="comp-compress-count">0</span>
+                        </div>
+                    </div>
+                    <div class="bg-gray-800/30 rounded-lg p-3">
+                        <div class="flex justify-between items-center">
+                            <span class="text-xs text-gray-400">Decompressions</span>
+                            <span class="text-sm font-medium text-white" id="comp-decompress-count">0</span>
+                        </div>
+                    </div>
+                    <div class="bg-gray-800/30 rounded-lg p-3">
+                        <div class="flex justify-between items-center">
+                            <span class="text-xs text-gray-400">Avg Compress Time</span>
+                            <span class="text-sm font-medium text-blue-400" id="comp-avg-compress-time">0 Âµs</span>
+                        </div>
+                    </div>
+                    <div class="bg-gray-800/30 rounded-lg p-3">
+                        <div class="flex justify-between items-center">
+                            <span class="text-xs text-gray-400">Avg Decompress Time</span>
+                            <span class="text-sm font-medium text-orange-400" id="comp-avg-decompress-time">0 Âµs</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="text-xs text-gray-500 mt-3 flex items-center gap-2 border-t border-gray-800 pt-3">
+                    <span class="material-symbols-outlined text-sm text-purple-500">info</span>
+                    <span id="compression-info">Enable compression via FENICDB_COMPRESSION=true environment
+                        variable.</span>
+                    <button onclick="toggleCompressionChart()"
+                        class="ml-auto text-purple-400 hover:text-purple-300 text-xs flex items-center gap-1">
+                        <span class="material-symbols-outlined text-sm">analytics</span>
+                        <span id="comp-toggle-text">Show Charts</span>
+                    </button>
+                </div>
+            </div>
+
+
+            <!-- Export to FoxView (Removed for security) -->
+            <!--
+            <div class="metric-card rounded-xl p-4 flex items-center justify-between">
+                <div class="flex items-center gap-4">
+                    <div
+                        class="w-10 h-10 rounded-lg bg-gradient-to-br from-primary to-blue-500 flex items-center justify-center">
+                        <span class="material-symbols-outlined text-white">cloud_upload</span>
+                    </div>
+                    <div>
+                        <p class="text-sm text-white font-medium">Export to FoxView</p>
+                        <p class="text-xs text-gray-500">Advanced analytics & historical data without performance impact
+                        </p>
+                    </div>
+                </div>
+                <a href="#" onclick="alert('This feature is not available yet'); return false;"
+                    class="px-4 py-2 bg-gray-700 rounded text-gray-400 text-sm font-medium cursor-not-allowed">
+                    Disabled
+                </a>
+            </div>
+            -->
+        </main>
+
+        <footer class="border-t border-gray-800 py-3 text-center text-xs text-gray-500 bg-surface/50">
+            <span>FenicDB</span> â€¢ <span class="text-primary">Analytics</span> â€¢ <span>Real-time Dashboard</span>
+        </footer>
+    </div>
+
+    <script>
+        // Global error handler - show user-friendly error notification
+        window.onerror = function (message, source, lineno, colno, error) {
+            showErrorNotification();
+            console.error('Error:', message, 'at', source, 'line', lineno);
+            return false;
+        };
+
+        function showErrorNotification() {
+            // Only show once per session
+            if (document.getElementById('error-notification')) return;
+
+            var notification = document.createElement('div');
+            notification.id = 'error-notification';
+            notification.innerHTML = '<div style="position: fixed; top: 20px; right: 20px; z-index: 9999; background: rgba(239, 68, 68, 0.95); color: white; padding: 16px 24px; border-radius: 8px; box-shadow: 0 4px 20px rgba(0,0,0,0.3); max-width: 400px; font-family: Inter, sans-serif;">' +
+                '<div style="display: flex; align-items: center; gap: 12px;">' +
+                '<span style="font-size: 24px;">âš ï¸</span>' +
+                '<div>' +
+                '<div style="font-weight: 600; font-size: 14px;">Something went wrong</div>' +
+                '<div style="font-size: 12px; opacity: 0.9; margin-top: 4px;">Please try again later or contact the team.</div>' +
+                '</div>' +
+                '<button onclick="this.parentElement.parentElement.parentElement.remove()" style="background: none; border: none; color: white; cursor: pointer; font-size: 18px; padding: 4px 8px;">Ã—</button>' +
+                '</div>' +
+                '</div>';
+            document.body.appendChild(notification);
+        }
+
+        // ==================== EXPORT FUNCTIONS ====================
+        let currentFilteredCmds = []; // Store for export
+
+        function toggleExportDropdown() {
+            document.getElementById('export-dropdown').classList.toggle('hidden');
+        }
+
+        async function exportToCSV() {
+            hideExportDropdown();
+
+            // Fetch all data for comprehensive report
+            const [latencyRes, slowRes, commandsRes, statsRes] = await Promise.all([
+                fetch('/latency_histogram'),
+                fetch('/slow_queries'),
+                fetch('/commands'),
+                fetch('/stats')
+            ]);
+            const latencyData = await latencyRes.json();
+            const slowQueries = await slowRes.json();
+            const commandsData = await commandsRes.json();
+            const statsData = await statsRes.json();
+
+            const now = new Date();
+            const fromDate = document.getElementById('date-from').value;
+            const toDate = document.getElementById('date-to').value;
+
+            let csv = '';
+
+            // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+            // REPORT HEADER
+            // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+            csv += 'â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•\n';
+            csv += 'FENICDB ANALYTICS - COMPREHENSIVE REPORT\n';
+            csv += 'â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•\n';
+            csv += `Generated: ${now.toISOString()}\n`;
+            csv += `Time Range: ${fromDate || 'All Time'} to ${toDate || 'Now'}\n`;
+            csv += `Report Type: Full Enterprise Export\n`;
+            csv += '\n';
+
+            // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+            // EXECUTIVE SUMMARY
+            // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+            csv += 'â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•\n';
+            csv += 'SECTION 1: EXECUTIVE SUMMARY\n';
+            csv += 'â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•\n';
+            csv += `Total Commands Processed,${statsData.cmds || 0}\n`;
+            csv += `Total Keys in Database,${statsData.keys || 0}\n`;
+            csv += `Current Operations/sec,${statsData.ops || 0}\n`;
+            csv += `Memory Usage (bytes),${statsData.mem || 0}\n`;
+            csv += `Memory Usage (MB),${((statsData.mem || 0) / 1048576).toFixed(2)}\n`;
+            csv += `Max Memory Configured (bytes),${statsData.max_mem || 0}\n`;
+            csv += `CPU Usage (%),${statsData.cpu || 0}\n`;
+            csv += `Disk Usage (bytes),${statsData.disk_used || 0}\n`;
+            csv += `Uptime (seconds),${statsData.uptime || 0}\n`;
+            csv += `Active Threads,${statsData.threads || 0}\n`;
+            csv += '\n';
+
+            // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+            // CPU/RAM/DISK ANALYTICS
+            // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+            csv += 'â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•\n';
+            csv += 'SECTION 2: RESOURCE UTILIZATION ANALYTICS\n';
+            csv += 'â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•\n';
+
+            if (cpuHistoryData && cpuHistoryData.length > 0) {
+                const cpuValues = cpuHistoryData.map(d => d.cpu || 0);
+                const memValues = cpuHistoryData.map(d => d.mem || 0);
+                const diskValues = cpuHistoryData.map(d => d.disk || 0);
+
+                const cpuAvg = cpuValues.reduce((a, b) => a + b, 0) / cpuValues.length;
+                const cpuMax = Math.max(...cpuValues);
+                const cpuMin = Math.min(...cpuValues);
+
+                const memAvg = memValues.reduce((a, b) => a + b, 0) / memValues.length;
+                const memMax = Math.max(...memValues);
+                const memMin = Math.min(...memValues);
+
+                csv += '\n[CPU Statistics]\n';
+                csv += `Samples Collected,${cpuValues.length}\n`;
+                csv += `Average CPU (%),${cpuAvg.toFixed(2)}\n`;
+                csv += `Peak CPU (%),${cpuMax.toFixed(2)}\n`;
+                csv += `Minimum CPU (%),${cpuMin.toFixed(2)}\n`;
+
+                csv += '\n[Memory Statistics]\n';
+                csv += `Average RAM (MB),${(memAvg / 1048576).toFixed(2)}\n`;
+                csv += `Peak RAM (MB),${(memMax / 1048576).toFixed(2)}\n`;
+                csv += `Minimum RAM (MB),${(memMin / 1048576).toFixed(2)}\n`;
+
+                csv += '\n[Disk Statistics]\n';
+                csv += `Current Disk Usage (KB),${(diskValues[diskValues.length - 1] / 1024).toFixed(2)}\n`;
+            }
+            csv += '\n';
+
+            // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+            // LATENCY PERFORMANCE METRICS
+            // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+            csv += 'â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•\n';
+            csv += 'SECTION 3: LATENCY PERFORMANCE METRICS\n';
+            csv += 'â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•\n';
+            csv += 'Command,Count,Avg (Î¼s),Avg (ms),Min (Î¼s),Max (Î¼s),P50 (Î¼s),P95 (Î¼s),P99 (Î¼s)\n';
+
+            if (latencyData && latencyData.length > 0) {
+                latencyData.sort((a, b) => b.count - a.count).forEach(d => {
+                    csv += `${d.cmd},${d.count},${d.avg},${(d.avg / 1000).toFixed(3)},${d.min || 0},${d.max || 0},${d.p50},${d.p95},${d.p99}\n`;
+                });
+
+                const totalOps = latencyData.reduce((sum, d) => sum + d.count, 0);
+                const weightedAvg = latencyData.reduce((sum, d) => sum + (d.avg * d.count), 0) / totalOps;
+                csv += `\nAGGREGATE TOTALS\n`;
+                csv += `Total Operations,${totalOps}\n`;
+                csv += `Weighted Avg Latency (Î¼s),${weightedAvg.toFixed(2)}\n`;
+                csv += `Unique Command Types,${latencyData.length}\n`;
+            }
+            csv += '\n';
+
+            // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+            // SLOW QUERY ANALYSIS
+            // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+            csv += 'â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•\n';
+            csv += 'SECTION 4: SLOW QUERY ANALYSIS (>1ms threshold)\n';
+            csv += 'â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•\n';
+            csv += 'Command,Latency (Î¼s),Latency (ms),Timestamp,DateTime\n';
+
+            if (slowQueries && slowQueries.length > 0) {
+                slowQueries.forEach(d => {
+                    const dt = d.timestamp ? new Date(d.timestamp * 1000).toISOString() : '';
+                    const latency = d.latency_us || d.latency || 0;
+                    csv += `"${(d.command || d.cmd || '').replace(/"/g, '""')}",${latency},${(latency / 1000).toFixed(2)},${d.timestamp || ''},${dt}\n`;
+                });
+                csv += `\nTotal Slow Queries,${slowQueries.length}\n`;
+            } else {
+                csv += 'No slow queries recorded\n';
+            }
+            csv += '\n';
+
+            // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+            // COMMAND DISTRIBUTION
+            // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+            csv += 'â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•\n';
+            csv += 'SECTION 5: COMMAND DISTRIBUTION BY TYPE\n';
+            csv += 'â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•\n';
+            csv += 'Command Type,Count,Percentage\n';
+
+            if (latencyData && latencyData.length > 0) {
+                const totalOps = latencyData.reduce((sum, d) => sum + d.count, 0);
+                latencyData.sort((a, b) => b.count - a.count).forEach(d => {
+                    const pct = ((d.count / totalOps) * 100).toFixed(2);
+                    csv += `${d.cmd},${d.count},${pct}%\n`;
+                });
+            }
+            csv += '\n';
+
+            // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+            // RAW TIME SERIES DATA
+            // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+            csv += 'â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•\n';
+            csv += 'SECTION 6: RAW TIME SERIES DATA (CPU/RAM/DISK)\n';
+            csv += 'â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•\n';
+            csv += 'Unix Timestamp,DateTime,CPU (%),RAM (bytes),RAM (MB),Disk (bytes),Disk (KB)\n';
+
+            if (cpuHistoryData && cpuHistoryData.length > 0) {
+                cpuHistoryData.forEach(d => {
+                    const dt = new Date(d.ts * 1000).toISOString();
+                    csv += `${d.ts},${dt},${d.cpu || 0},${d.mem || 0},${((d.mem || 0) / 1048576).toFixed(2)},${d.disk || 0},${((d.disk || 0) / 1024).toFixed(2)}\n`;
+                });
+            }
+            csv += '\n';
+
+            // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+            // COMMAND LOG
+            // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+            csv += 'â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•\n';
+            csv += 'SECTION 7: RECENT COMMAND LOG\n';
+            csv += 'â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•\n';
+            csv += 'Command,Seconds Ago,Timestamp\n';
+
+            if (commandsData && commandsData.length > 0) {
+                commandsData.forEach(c => {
+                    const ts = new Date(Date.now() - (c.ago * 1000)).toISOString();
+                    csv += `"${(c.cmd || '').replace(/"/g, '""')}",${c.ago},${ts}\n`;
+                });
+            }
+            csv += '\n';
+
+            csv += 'â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•\n';
+            csv += 'END OF REPORT\n';
+            csv += 'â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•\n';
+
+            downloadFile(csv, 'fenicdb-full-report-' + now.toISOString().replace(/[:.]/g, '-') + '.csv', 'text/csv');
+        }
+
+        async function exportToJSON() {
+            hideExportDropdown();
+
+            // Fetch all data for comprehensive report
+            const [latencyRes, slowRes, commandsRes, statsRes] = await Promise.all([
+                fetch('/latency_histogram'),
+                fetch('/slow_queries'),
+                fetch('/commands'),
+                fetch('/stats')
+            ]);
+            const latencyData = await latencyRes.json();
+            const slowQueries = await slowRes.json();
+            const commandsData = await commandsRes.json();
+            const statsData = await statsRes.json();
+
+            const now = new Date();
+
+            // Calculate resource statistics
+            let resourceStats = null;
+            if (cpuHistoryData && cpuHistoryData.length > 0) {
+                const cpuValues = cpuHistoryData.map(d => d.cpu || 0);
+                const memValues = cpuHistoryData.map(d => d.mem || 0);
+                const diskValues = cpuHistoryData.map(d => d.disk || 0);
+
+                resourceStats = {
+                    samples_collected: cpuValues.length,
+                    cpu: {
+                        average_percent: parseFloat((cpuValues.reduce((a, b) => a + b, 0) / cpuValues.length).toFixed(2)),
+                        peak_percent: Math.max(...cpuValues),
+                        minimum_percent: Math.min(...cpuValues)
+                    },
+                    memory: {
+                        average_mb: parseFloat((memValues.reduce((a, b) => a + b, 0) / memValues.length / 1048576).toFixed(2)),
+                        peak_mb: parseFloat((Math.max(...memValues) / 1048576).toFixed(2)),
+                        minimum_mb: parseFloat((Math.min(...memValues) / 1048576).toFixed(2))
+                    },
+                    disk: {
+                        current_kb: parseFloat((diskValues[diskValues.length - 1] / 1024).toFixed(2))
+                    }
+                };
+            }
+
+            // Calculate latency aggregates
+            let latencyAggregates = null;
+            if (latencyData && latencyData.length > 0) {
+                const totalOps = latencyData.reduce((sum, d) => sum + d.count, 0);
+                const weightedAvg = latencyData.reduce((sum, d) => sum + (d.avg * d.count), 0) / totalOps;
+                latencyAggregates = {
+                    total_operations: totalOps,
+                    weighted_avg_latency_us: parseFloat(weightedAvg.toFixed(2)),
+                    unique_command_types: latencyData.length
+                };
+            }
+
+            const data = {
+                report_metadata: {
+                    title: "FenicDB Analytics - Comprehensive Report",
+                    generated_at: now.toISOString(),
+                    report_type: "Full Enterprise Export",
+                    time_range: {
+                        from: document.getElementById('date-from').value || 'All Time',
+                        to: document.getElementById('date-to').value || now.toISOString()
+                    }
+                },
+                executive_summary: {
+                    total_commands_processed: statsData.cmds || 0,
+                    total_keys_in_database: statsData.keys || 0,
+                    current_ops_per_sec: statsData.ops || 0,
+                    memory_usage_bytes: statsData.mem || 0,
+                    memory_usage_mb: parseFloat(((statsData.mem || 0) / 1048576).toFixed(2)),
+                    max_memory_configured_bytes: statsData.max_mem || 0,
+                    cpu_usage_percent: statsData.cpu || 0,
+                    disk_usage_bytes: statsData.disk_used || 0,
+                    uptime_seconds: statsData.uptime || 0,
+                    active_threads: statsData.threads || 0
+                },
+                resource_utilization: resourceStats,
+                latency_aggregates: latencyAggregates,
+                latency_by_command: latencyData ? latencyData.sort((a, b) => b.count - a.count).map(d => ({
+                    command: d.cmd,
+                    count: d.count,
+                    avg_us: d.avg,
+                    avg_ms: parseFloat((d.avg / 1000).toFixed(3)),
+                    min_us: d.min || 0,
+                    max_us: d.max || 0,
+                    p50_us: d.p50,
+                    p95_us: d.p95,
+                    p99_us: d.p99,
+                    percentage: latencyAggregates ? parseFloat(((d.count / latencyAggregates.total_operations) * 100).toFixed(2)) : 0
+                })) : [],
+                slow_queries: {
+                    threshold_ms: 1,
+                    count: slowQueries ? slowQueries.length : 0,
+                    queries: slowQueries ? slowQueries.map(d => ({
+                        command: d.command || d.cmd || '',
+                        latency_us: d.latency_us || d.latency || 0,
+                        latency_ms: parseFloat(((d.latency_us || d.latency || 0) / 1000).toFixed(2)),
+                        timestamp: d.timestamp || null,
+                        datetime: d.timestamp ? new Date(d.timestamp * 1000).toISOString() : null
+                    })) : []
+                },
+                time_series_data: cpuHistoryData ? cpuHistoryData.map(d => ({
+                    unix_timestamp: d.ts,
+                    datetime: new Date(d.ts * 1000).toISOString(),
+                    cpu_percent: d.cpu || 0,
+                    ram_bytes: d.mem || 0,
+                    ram_mb: parseFloat(((d.mem || 0) / 1048576).toFixed(2)),
+                    disk_bytes: d.disk || 0,
+                    disk_kb: parseFloat(((d.disk || 0) / 1024).toFixed(2))
+                })) : [],
+                recent_commands: commandsData ? commandsData.map(c => ({
+                    command: c.cmd || '',
+                    seconds_ago: c.ago,
+                    timestamp: new Date(Date.now() - (c.ago * 1000)).toISOString()
+                })) : []
+            };
+
+            const json = JSON.stringify(data, null, 2);
+            downloadFile(json, 'fenicdb-full-report-' + now.toISOString().replace(/[:.]/g, '-') + '.json', 'application/json');
+        }
+
+        function downloadFile(content, filename, type) {
+            const blob = new Blob([content], { type: type });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        // Store latency data for export
+        let currentLatencyData = [];
+        let currentSlowQueries = [];
+
+        // Full Report CSV (same as exportToCSV but renamed)
+        function exportFullCSV() { exportToCSV(); }
+        function exportFullJSON() { exportToJSON(); }
+
+        // Export CPU/RAM History only
+        async function exportCpuRamHistory() {
+            hideExportDropdown();
+            if (!cpuHistoryData || cpuHistoryData.length === 0) {
+                alert('No CPU/RAM history data available');
+                return;
+            }
+            let csv = 'Timestamp,DateTime,CPU %,RAM (bytes),RAM (MB),Disk (bytes),Disk (MB)\n';
+            cpuHistoryData.forEach(d => {
+                const dt = new Date(d.ts * 1000).toISOString();
+                csv += `${d.ts},${dt},${d.cpu || 0},${d.mem || 0},${((d.mem || 0) / 1048576).toFixed(2)},${d.disk || 0},${((d.disk || 0) / 1048576).toFixed(2)}\n`;
+            });
+            downloadFile(csv, 'fenicdb-cpu-ram-history-' + new Date().toISOString().split('T')[0] + '.csv', 'text/csv');
+        }
+
+        // Export Latency Histogram
+        async function exportLatencyHistogram() {
+            hideExportDropdown();
+            try {
+                const res = await fetch('/latency_histogram');
+                const data = await res.json();
+                if (!data || data.length === 0) {
+                    alert('No latency data available');
+                    return;
+                }
+                let csv = 'Command,Count,Avg (Î¼s),Min (Î¼s),Max (Î¼s),P50 (Î¼s),P95 (Î¼s),P99 (Î¼s)\n';
+                data.forEach(d => {
+                    csv += `${d.cmd},${d.count},${d.avg},${d.min || 0},${d.max || 0},${d.p50},${d.p95},${d.p99}\n`;
+                });
+                downloadFile(csv, 'fenicdb-latency-histogram-' + new Date().toISOString().split('T')[0] + '.csv', 'text/csv');
+            } catch (e) {
+                alert('Error fetching latency data: ' + e.message);
+            }
+        }
+
+        // Export Slow Queries
+        async function exportSlowQueries() {
+            hideExportDropdown();
+            try {
+                const res = await fetch('/slow_queries');
+                const data = await res.json();
+                if (!data || data.length === 0) {
+                    alert('No slow queries recorded');
+                    return;
+                }
+                let csv = 'Command,Latency (Î¼s),Latency (ms),Timestamp,DateTime\n';
+                data.forEach(d => {
+                    const dt = d.timestamp ? new Date(d.timestamp * 1000).toISOString() : '';
+                    csv += `"${(d.command || d.cmd || '').replace(/"/g, '""')}",${d.latency_us || d.latency},${((d.latency_us || d.latency) / 1000).toFixed(2)},${d.timestamp || ''},${dt}\n`;
+                });
+                downloadFile(csv, 'fenicdb-slow-queries-' + new Date().toISOString().split('T')[0] + '.csv', 'text/csv');
+            } catch (e) {
+                alert('Error fetching slow queries: ' + e.message);
+            }
+        }
+
+        // Export Command Log
+        async function exportCommands() {
+            hideExportDropdown();
+            try {
+                const res = await fetch('/commands');
+                const data = await res.json();
+                if (!data || data.length === 0) {
+                    alert('No commands logged');
+                    return;
+                }
+                let csv = 'Command,Seconds Ago,Timestamp\n';
+                data.forEach(c => {
+                    const ts = new Date(Date.now() - (c.ago * 1000)).toISOString();
+                    csv += `"${(c.cmd || '').replace(/"/g, '""')}",${c.ago},${ts}\n`;
+                });
+                downloadFile(csv, 'fenicdb-commands-' + new Date().toISOString().split('T')[0] + '.csv', 'text/csv');
+            } catch (e) {
+                alert('Error fetching commands: ' + e.message);
+            }
+        }
+
+        function hideExportDropdown() {
+            document.getElementById('export-dropdown').classList.add('hidden');
+        }
+
+        // ==================== ALERT SYSTEM ====================
+        const alertThresholds = {
+            cpu: parseInt(localStorage.getItem('alert_cpu') || '80'),
+            memory: parseInt(localStorage.getItem('alert_memory') || '90'),
+            enabled: localStorage.getItem('alert_enabled') !== 'false'
+        };
+
+        function checkAlerts(stats) {
+            if (!alertThresholds.enabled) return;
+
+            const container = document.getElementById('alert-container');
+            let alerts = [];
+
+            // Check CPU (from history data if available)
+            if (cpuHistoryData.length > 0) {
+                const latestCpu = cpuHistoryData[cpuHistoryData.length - 1].cpu;
+                if (latestCpu > alertThresholds.cpu) {
+                    alerts.push({
+                        type: latestCpu > 95 ? 'critical' : 'warning',
+                        icon: 'memory',
+                        title: 'High CPU Usage',
+                        message: 'CPU is at ' + latestCpu.toFixed(1) + '% (threshold: ' + alertThresholds.cpu + '%)'
+                    });
+                }
+            }
+
+            // Check Memory
+            if (stats && stats.max_mem > 0) {
+                const memPercent = (stats.mem / stats.max_mem) * 100;
+                if (memPercent > alertThresholds.memory) {
+                    alerts.push({
+                        type: memPercent > 95 ? 'critical' : 'warning',
+                        icon: 'memory',
+                        title: 'High Memory Usage',
+                        message: 'Memory is at ' + memPercent.toFixed(1) + '% (threshold: ' + alertThresholds.memory + '%)'
+                    });
+                }
+            }
+
+            if (alerts.length > 0) {
+                container.classList.remove('hidden');
+                container.innerHTML = alerts.map(function (a) {
+                    return '<div class="alert-banner alert-' + a.type + ' px-4 py-3 flex items-center justify-between">' +
+                        '<div class="flex items-center gap-3">' +
+                        '<span class="material-symbols-outlined text-' + (a.type === 'critical' ? 'red' : 'yellow') + '-400">' + a.icon + '</span>' +
+                        '<div><strong class="text-white">' + a.title + '</strong>' +
+                        '<span class="text-gray-400 ml-2">' + a.message + '</span></div>' +
+                        '</div>' +
+                        '<button onclick="dismissAlert(this)" class="text-gray-400 hover:text-white"><span class="material-symbols-outlined">close</span></button>' +
+                        '</div>';
+                }).join('');
+            } else {
+                container.classList.add('hidden');
+            }
+        }
+
+        function dismissAlert(btn) {
+            btn.parentElement.remove();
+            if (document.getElementById('alert-container').children.length === 0) {
+                document.getElementById('alert-container').classList.add('hidden');
+            }
+        }
+
+        function openAlertSettings() {
+            const modal = document.createElement('div');
+            modal.id = 'alert-modal';
+            modal.innerHTML = '<div style="position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:100;display:flex;align-items:center;justify-content:center" onclick="if(event.target===this)this.remove()">' +
+                '<div class="bg-surface rounded-xl p-6 w-96 border border-gray-700">' +
+                '<h3 class="text-lg font-bold text-white mb-4 flex items-center gap-2"><span class="material-symbols-outlined text-yellow-400">notifications</span> Alert Settings</h3>' +
+                '<div class="space-y-4">' +
+                '<div class="flex items-center justify-between">' +
+                '<span class="text-gray-300">Enable Alerts</span>' +
+                '<label class="relative inline-flex cursor-pointer">' +
+                '<input type="checkbox" id="alert-enabled" ' + (alertThresholds.enabled ? 'checked' : '') + ' class="sr-only peer">' +
+                '<div class="w-11 h-6 bg-gray-700 peer-checked:bg-primary rounded-full peer peer-checked:after:translate-x-full after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all"></div>' +
+                '</label></div>' +
+                '<div><label class="text-gray-400 text-sm">CPU Warning Threshold (%)</label>' +
+                '<input type="number" id="alert-cpu" value="' + alertThresholds.cpu + '" min="1" max="100" class="w-full mt-1 bg-gray-800 border border-gray-600 rounded px-3 py-2 text-white"></div>' +
+                '<div><label class="text-gray-400 text-sm">Memory Warning Threshold (%)</label>' +
+                '<input type="number" id="alert-memory" value="' + alertThresholds.memory + '" min="1" max="100" class="w-full mt-1 bg-gray-800 border border-gray-600 rounded px-3 py-2 text-white"></div>' +
+                '</div>' +
+                '<div class="flex gap-3 mt-6"><button onclick="saveAlertSettings()" class="flex-1 py-2 bg-primary text-white rounded font-medium hover:bg-green-600">Save</button>' +
+                '<button onclick="document.getElementById(\'alert-modal\').remove()" class="flex-1 py-2 bg-gray-700 text-white rounded font-medium hover:bg-gray-600">Cancel</button></div>' +
+                '</div></div>';
+            document.body.appendChild(modal);
+        }
+
+        function saveAlertSettings() {
+            alertThresholds.cpu = parseInt(document.getElementById('alert-cpu').value) || 80;
+            alertThresholds.memory = parseInt(document.getElementById('alert-memory').value) || 90;
+            alertThresholds.enabled = document.getElementById('alert-enabled').checked;
+
+            localStorage.setItem('alert_cpu', alertThresholds.cpu);
+            localStorage.setItem('alert_memory', alertThresholds.memory);
+            localStorage.setItem('alert_enabled', alertThresholds.enabled);
+
+            document.getElementById('alert-modal').remove();
+        }
+
+        // ==================== HISTORICAL COMPARISON (Mock) ====================
+        function updateComparisonBadges(stats) {
+            // Mock historical comparison data (would need backend support for real data)
+            // These are random % changes for demonstration
+            const comparisons = {
+                total: Math.floor(Math.random() * 30) - 10,  // -10 to +20
+                keys: Math.floor(Math.random() * 20) - 5,    // -5 to +15
+                ops: Math.floor(Math.random() * 40) - 15,    // -15 to +25
+                mem: Math.floor(Math.random() * 25) - 10     // -10 to +15
+            };
+
+            updateBadge('stat-total-compare', comparisons.total);
+            updateBadge('stat-keys-compare', comparisons.keys);
+            updateBadge('stat-ops-compare', comparisons.ops);
+            updateBadge('stat-mem-compare', comparisons.mem, true); // Invert for memory (less is better)
+        }
+
+        function updateBadge(id, percent, invertColors) {
+            const badge = document.getElementById(id);
+            if (!badge) return;
+
+            const isPositive = percent >= 0;
+            const arrow = isPositive ? 'â†‘' : 'â†“';
+            const colorClass = invertColors
+                ? (isPositive ? 'comparison-down' : 'comparison-up')
+                : (isPositive ? 'comparison-up' : 'comparison-down');
+
+            badge.textContent = arrow + ' ' + Math.abs(percent) + '%';
+            badge.className = 'comparison-badge ' + colorClass;
+            badge.classList.remove('hidden');
+            badge.title = 'vs yesterday';
+        }
+
+        // ==================== MOBILE MENU ====================
+        function toggleMobileMenu() {
+            const sidebar = document.querySelector('.sidebar');
+            if (sidebar) sidebar.classList.toggle('open');
+        }
+
+        // Close dropdowns when clicking outside
+        document.addEventListener('click', function (e) {
+            if (!e.target.closest('#export-btn') && !e.target.closest('#export-dropdown')) {
+                document.getElementById('export-dropdown')?.classList.add('hidden');
+            }
+            if (!e.target.closest('#time-range-btn') && !e.target.closest('#time-dropdown')) {
+                document.getElementById('time-dropdown')?.classList.add('hidden');
+            }
+        });
+
+        // Format bytes
+        function formatBytes(bytes) {
+            if (bytes < 1024) return bytes + ' B';
+            if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
+            if (bytes < 1073741824) return (bytes / 1048576).toFixed(1) + ' MB';
+            return (bytes / 1073741824).toFixed(2) + ' GB';
+        }
+
+        // CPU Graph data - fetched from server history
+        let cpuHistoryData = [];
+        let cpuChart = null;
+        let ramChart = null;
+
+        // Zoom state preservation - prevents reset on auto-refresh
+        let cpuZoomState = null;
+        let ramZoomState = null;
+        let diskZoomState = null;
+
+        // Save zoom state before chart update
+        function saveZoomState(chart) {
+            if (!chart) return null;
+            const xScale = chart.scales.x;
+            if (xScale && xScale.min !== undefined && xScale.max !== undefined) {
+                return { min: xScale.min, max: xScale.max };
+            }
+            return null;
+        }
+
+        // Restore zoom state after chart update
+        function restoreZoomState(chart, state) {
+            if (!chart || !state) return;
+            chart.options.scales.x.min = state.min;
+            chart.options.scales.x.max = state.max;
+            chart.update('none'); // Update without animation
+        }
+
+        // ==================== ENTERPRISE DRAG SYSTEM ====================
+        // Custom mouse-based panning for charts
+        function setupChartDrag(canvas, chart, getChartFn, updateZoomStateFn) {
+            let isDragging = false;
+            let startX = 0;
+            let startMin = null;
+            let startMax = null;
+
+            canvas.style.cursor = 'grab';
+
+            canvas.addEventListener('mousedown', function (e) {
+                const currentChart = getChartFn ? getChartFn() : chart;
+                if (!currentChart) return;
+
+                isDragging = true;
+                startX = e.clientX;
+                startMin = currentChart.scales.x.min;
+                startMax = currentChart.scales.x.max;
+                canvas.style.cursor = 'grabbing';
+                e.preventDefault();
+            });
+
+            canvas.addEventListener('mousemove', function (e) {
+                if (!isDragging) return;
+
+                const currentChart = getChartFn ? getChartFn() : chart;
+                if (!currentChart) return;
+
+                const deltaX = e.clientX - startX;
+                const chartWidth = canvas.width;
+                const range = startMax - startMin;
+
+                // Calculate time shift based on pixel movement
+                const timeShift = (deltaX / chartWidth) * range * -1;
+
+                const newMin = startMin + timeShift;
+                const newMax = startMax + timeShift;
+
+                currentChart.options.scales.x.min = newMin;
+                currentChart.options.scales.x.max = newMax;
+                currentChart.update('none');
+
+                // Update the global zoom state so it persists across refreshes
+                if (updateZoomStateFn) {
+                    updateZoomStateFn({ min: newMin, max: newMax });
+                }
+            });
+
+            canvas.addEventListener('mouseup', function (e) {
+                isDragging = false;
+                canvas.style.cursor = 'grab';
+            });
+
+            canvas.addEventListener('mouseleave', function (e) {
+                if (isDragging) {
+                    isDragging = false;
+                    canvas.style.cursor = 'grab';
+                }
+            });
+
+            // Double-click to reset zoom
+            canvas.addEventListener('dblclick', function (e) {
+                const currentChart = getChartFn ? getChartFn() : chart;
+                if (!currentChart) return;
+
+                // Reset to default view and clear zoom state
+                currentChart.resetZoom();
+                if (updateZoomStateFn) {
+                    updateZoomStateFn(null);
+                }
+            });
+        }
+
+        function initCpuGraph() {
+            // Chart.js will handle canvas sizing
+        }
+
+        function drawCpuGraph() {
+            // Save zoom state before updating
+            cpuZoomState = saveZoomState(cpuChart);
+
+            if (cpuHistoryData.length === 0) {
+                // Destroy chart if exists when no data
+                if (cpuChart) {
+                    cpuChart.destroy();
+                    cpuChart = null;
+                }
+                return;
+            }
+
+            const ctx = document.getElementById('cpu-graph').getContext('2d');
+
+            // Prepare data for Chart.js - only include actual data points
+            const labels = cpuHistoryData.map(d => new Date(d.ts * 1000));
+            const data = cpuHistoryData.map(d => d.cpu);
+
+            // Get actual data bounds
+            const dataMinTime = labels[0];
+            const dataMaxTime = labels[labels.length - 1];
+
+            // Get user-selected date range for full chart extent
+            const fromValue = document.getElementById('date-from').value;
+            const toValue = document.getElementById('date-to').value;
+            const selectedMinTime = fromValue ? new Date(fromValue) : dataMinTime;
+            const selectedMaxTime = toValue ? new Date(toValue) : dataMaxTime;
+
+            // Use full selected range for chart, but data only exists in part of it
+            const chartMinTime = new Date(Math.min(selectedMinTime.getTime(), dataMinTime.getTime()));
+            const chartMaxTime = new Date(Math.max(selectedMaxTime.getTime(), dataMaxTime.getTime()));
+
+            // Destroy existing chart if any
+            if (cpuChart) {
+                cpuChart.destroy();
+            }
+
+            // Create annotations for no-data regions (red transparent)
+            const annotations = {};
+
+            // Helper to format duration
+            function formatDuration(ms) {
+                const seconds = Math.floor(ms / 1000);
+                const minutes = Math.floor(seconds / 60);
+                const hours = Math.floor(minutes / 60);
+                if (hours > 0) {
+                    return `${hours}h ${minutes % 60}m`;
+                } else if (minutes > 0) {
+                    return `${minutes}m ${seconds % 60}s`;
+                } else {
+                    return `${seconds}s`;
+                }
+            }
+
+            // Detect GAPS WITHIN the data - where consecutive points are more than 60 seconds apart
+            const gapThreshold = 60 * 1000; // 60 seconds in milliseconds
+            const largeGapThreshold = 5 * 60 * 1000; // 5 minutes - show label permanently
+            for (let i = 1; i < labels.length; i++) {
+                const timeDiff = labels[i].getTime() - labels[i - 1].getTime();
+                if (timeDiff > gapThreshold) {
+                    const startTime = labels[i - 1];
+                    const endTime = labels[i];
+                    const gapDuration = formatDuration(timeDiff);
+                    const isLargeGap = timeDiff > largeGapThreshold;
+                    annotations['gap_' + i] = {
+                        type: 'box',
+                        xMin: startTime,
+                        xMax: endTime,
+                        backgroundColor: isLargeGap ? 'rgba(239, 68, 68, 0.25)' : 'rgba(239, 68, 68, 0.15)',
+                        borderColor: isLargeGap ? 'rgba(239, 68, 68, 0.5)' : 'rgba(239, 68, 68, 0.3)',
+                        borderWidth: isLargeGap ? 2 : 1,
+                        label: {
+                            display: isLargeGap, // Show permanently for large gaps
+                            content: ['No Data: ' + gapDuration, startTime.toLocaleTimeString() + ' - ' + endTime.toLocaleTimeString()],
+                            color: '#fff',
+                            backgroundColor: 'rgba(239, 68, 68, 0.9)',
+                            font: { size: 11, weight: 'bold' },
+                            padding: 6,
+                            borderRadius: 4,
+                            position: 'center'
+                        },
+                        enter: function (ctx) {
+                            ctx.element.label.options.display = true;
+                            ctx.chart.draw();
+                        },
+                        leave: function (ctx) {
+                            // Only hide if it's a small gap
+                            if (timeDiff <= largeGapThreshold) {
+                                ctx.element.label.options.display = false;
+                                ctx.chart.draw();
+                            }
+                        }
+                    };
+                }
+            }
+
+            // No data BEFORE first data point
+            if (selectedMinTime < dataMinTime) {
+                annotations.noDataBefore = {
+                    type: 'box',
+                    xMin: selectedMinTime,
+                    xMax: dataMinTime,
+                    backgroundColor: 'rgba(239, 68, 68, 0.15)',
+                    borderColor: 'rgba(239, 68, 68, 0.3)',
+                    borderWidth: 1
+                };
+            }
+
+            // No data AFTER last data point
+            if (selectedMaxTime > dataMaxTime) {
+                annotations.noDataAfter = {
+                    type: 'box',
+                    xMin: dataMaxTime,
+                    xMax: selectedMaxTime,
+                    backgroundColor: 'rgba(239, 68, 68, 0.15)',
+                    borderColor: 'rgba(239, 68, 68, 0.3)',
+                    borderWidth: 1
+                };
+            }
+
+            cpuChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'CPU Usage %',
+                        data: data,
+                        borderColor: '#10b981',
+                        backgroundColor: 'rgba(16, 185, 129, 0.2)',
+                        fill: true,
+                        tension: 0.3,
+                        pointRadius: 2,
+                        pointHoverRadius: 6,
+                        spanGaps: false
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: {
+                        intersect: false,
+                        mode: 'index'
+                    },
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            backgroundColor: 'rgba(24, 26, 33, 0.95)',
+                            titleColor: '#fff',
+                            bodyColor: '#10b981',
+                            borderColor: '#10b981',
+                            borderWidth: 1,
+                            callbacks: {
+                                title: function (ctx) {
+                                    const date = new Date(ctx[0].parsed.x);
+                                    return date.toLocaleString();
+                                },
+                                label: function (ctx) {
+                                    return `CPU: ${ctx.parsed.y.toFixed(1)}%`;
+                                }
+                            }
+                        },
+                        annotation: {
+                            annotations: annotations
+                        },
+                        zoom: {
+                            zoom: {
+                                wheel: { enabled: true },
+                                pinch: { enabled: true },
+                                mode: 'x'
+                            },
+                            pan: {
+                                enabled: true,
+                                mode: 'x'
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            type: 'time',
+                            min: chartMinTime,
+                            max: chartMaxTime,
+                            time: {
+                                displayFormats: {
+                                    minute: 'HH:mm',
+                                    hour: 'MMM d HH:mm',
+                                    day: 'MMM d'
+                                }
+                            },
+                            grid: {
+                                color: 'rgba(255,255,255,0.1)'
+                            },
+                            ticks: {
+                                color: '#6b7280',
+                                maxTicksLimit: 6
+                            }
+                        },
+                        y: {
+                            beginAtZero: true,
+                            grid: {
+                                color: 'rgba(255,255,255,0.1)'
+                            },
+                            ticks: {
+                                color: '#6b7280',
+                                callback: function (value) {
+                                    return value + '%';
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            // Enable enterprise drag system for CPU chart
+            setupChartDrag(ctx.canvas, null, function () { return cpuChart; }, function (state) { cpuZoomState = state; });
+
+            // Restore zoom state after chart recreation
+            restoreZoomState(cpuChart, cpuZoomState);
+        }
+
+        async function loadCpuHistory() {
+            const fromValue = document.getElementById('date-from').value;
+            const toValue = document.getElementById('date-to').value;
+
+            const fromTs = fromValue ? Math.floor(new Date(fromValue).getTime() / 1000) : Math.floor(Date.now() / 1000) - 3600;
+            const toTs = toValue ? Math.floor(new Date(toValue).getTime() / 1000) : Math.floor(Date.now() / 1000);
+
+            console.log('Loading CPU history:', { fromTs, toTs, fromValue, toValue });
+
+            try {
+                const res = await fetch(`/cpu_history?from=${fromTs}&to=${toTs}`);
+                cpuHistoryData = await res.json();
+                console.log('Got CPU data:', cpuHistoryData.length, 'points');
+
+                // Update current CPU label
+                if (cpuHistoryData.length > 0) {
+                    const latest = cpuHistoryData[cpuHistoryData.length - 1];
+                    document.getElementById('cpu-current').textContent =
+                        `Latest: ${latest.cpu.toFixed(1)}% (${cpuHistoryData.length} points)`;
+
+                    // Update time labels with real timestamps
+                    const first = cpuHistoryData[0];
+                    const mid = cpuHistoryData[Math.floor(cpuHistoryData.length / 2)];
+
+                    document.getElementById('cpu-time-start').textContent = formatTimestamp(first.ts);
+                    document.getElementById('cpu-time-mid').textContent = formatTimestamp(mid.ts);
+                    document.getElementById('cpu-time-end').textContent = formatTimestamp(latest.ts);
+
+                    document.getElementById('ram-time-start').textContent = formatTimestamp(first.ts);
+                    document.getElementById('ram-time-mid').textContent = formatTimestamp(mid.ts);
+                    document.getElementById('ram-time-end').textContent = formatTimestamp(latest.ts);
+
+                    // Update data availability notice
+                    updateDataAvailabilityNotice();
+                } else {
+                    document.getElementById('cpu-current').textContent = 'No data in range';
+                    document.getElementById('cpu-time-start').textContent = '-';
+                    document.getElementById('cpu-time-mid').textContent = '-';
+                    document.getElementById('cpu-time-end').textContent = '-';
+                    document.getElementById('data-notice').textContent = 'No data available for selected time range';
+                }
+
+                drawCpuGraph();
+                drawRamGraph();
+                drawDiskGraph(); // Also draw disk graph from same data
+            } catch (e) {
+                console.error('CPU history error:', e);
+            }
+        }
+
+        // Load Latency Histogram data
+        async function loadLatencyHistogram() {
+            try {
+                const res = await fetch('/latency_histogram');
+                const data = await res.json();
+                const tbody = document.getElementById('latency-table');
+
+                if (data.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="6" class="text-center py-4 text-gray-500">No latency data recorded yet</td></tr>';
+                    return;
+                }
+
+                tbody.innerHTML = data.map(row => `
+                    <tr class="border-b border-gray-800 hover:bg-gray-800/30">
+                        <td class="text-left py-2 px-3 text-white font-mono">${row.cmd}</td>
+                        <td class="text-right py-2 px-3 text-gray-300">${row.count.toLocaleString()}</td>
+                        <td class="text-right py-2 px-3 text-gray-300">${row.avg.toLocaleString()}</td>
+                        <td class="text-right py-2 px-3 text-green-400">${row.p50.toLocaleString()}</td>
+                        <td class="text-right py-2 px-3 text-yellow-400">${row.p95.toLocaleString()}</td>
+                        <td class="text-right py-2 px-3 text-red-400">${row.p99.toLocaleString()}</td>
+                    </tr>
+                `).join('');
+            } catch (e) {
+                console.error('Latency histogram error:', e);
+            }
+        }
+
+        // Mask command values for privacy: "SET key value" -> "SET key ***"
+        // Shows command name and key, but masks the actual data value
+        function maskCommandValue(cmd) {
+            if (!cmd) return cmd;
+            const parts = cmd.split(' ');
+            if (parts.length <= 1) return cmd;
+
+            const cmdName = parts[0].toUpperCase();
+
+            // Commands that have key + value format (mask the value, keep the key)
+            const keyValueCommands = ['SET', 'SETEX', 'SETNX', 'PSETEX', 'APPEND', 'GETSET',
+                'HSET', 'HSETNX', 'HMSET', 'LPUSH', 'RPUSH', 'LSET',
+                'SADD', 'ZADD', 'ZINCRBY', 'SETM'];
+
+            // Commands that only have a key (no value to mask)
+            const keyOnlyCommands = ['GET', 'DEL', 'EXISTS', 'TTL', 'PTTL', 'TYPE', 'EXPIRE',
+                'EXPIREAT', 'PERSIST', 'KEYS', 'SCAN', 'HGET', 'HGETALL',
+                'HDEL', 'HEXISTS', 'HKEYS', 'HVALS', 'HLEN', 'LRANGE',
+                'LLEN', 'LPOP', 'RPOP', 'SISMEMBER', 'SMEMBERS', 'SCARD',
+                'ZRANGE', 'ZRANK', 'ZSCORE', 'ZCARD', 'INCR', 'DECR',
+                'INCRBY', 'DECRBY', 'GETM'];
+
+            if (keyValueCommands.includes(cmdName)) {
+                // Show command + key, mask everything after
+                if (parts.length >= 3) {
+                    return cmdName + ' ' + parts[1] + ' ***';
+                }
+                return cmdName + ' ' + parts.slice(1).join(' ');
+            } else if (keyOnlyCommands.includes(cmdName)) {
+                // Show command + key (no value to mask)
+                return cmdName + ' ' + parts[1];
+            } else {
+                // Unknown command - show command, mask all args
+                return cmdName + ' ' + parts.slice(1).map(() => '***').join(' ');
+            }
+        }
+
+        // Load Slow Queries data
+        async function loadSlowQueries() {
+            try {
+                const res = await fetch('/slow_queries');
+                const data = await res.json();
+                const tbody = document.getElementById('slow-queries-table');
+
+                if (data.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="3" class="text-center py-4 text-gray-500">No slow queries recorded (threshold: 1ms)</td></tr>';
+                    return;
+                }
+
+                const now = Math.floor(Date.now() / 1000);
+                tbody.innerHTML = data.map(row => {
+                    const ago = now - row.timestamp;
+                    const agoStr = ago < 60 ? `${ago}s ago` : ago < 3600 ? `${Math.floor(ago / 60)}m ago` : `${Math.floor(ago / 3600)}h ago`;
+                    const maskedCmd = maskCommandValue(row.command);
+                    return `
+                        <tr class="border-b border-gray-800 hover:bg-gray-800/30">
+                            <td class="text-left py-2 px-3 text-white font-mono text-xs">${maskedCmd}</td>
+                            <td class="text-right py-2 px-3 text-red-400 font-semibold">${row.latency_us.toLocaleString()}</td>
+                            <td class="text-right py-2 px-3 text-gray-500">${agoStr}</td>
+                        </tr>
+                    `;
+                }).join('');
+            } catch (e) {
+                console.error('Slow queries error:', e);
+            }
+        }
+
+        // Fetch and display when data collection started
+        async function updateDataAvailabilityNotice() {
+            try {
+                // Fetch ALL data to find the earliest timestamp
+                const res = await fetch('/cpu_history?from=0&to=9999999999');
+                const allData = await res.json();
+
+                if (allData.length > 0) {
+                    const firstTs = allData[0].ts;
+                    const lastTs = allData[allData.length - 1].ts;
+                    const firstDate = new Date(firstTs * 1000);
+                    const lastDate = new Date(lastTs * 1000);
+
+                    const formatDate = (d) => {
+                        return `${d.getFullYear()}-${(d.getMonth() + 1).toString().padStart(2, '0')}-${d.getDate().toString().padStart(2, '0')} ${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')}`;
+                    };
+
+                    const noticeText = `Data available: ${formatDate(firstDate)} to ${formatDate(lastDate)} (${allData.length} samples)`;
+                    document.getElementById('data-notice').textContent = noticeText;
+                    document.getElementById('ram-data-notice').textContent = noticeText;
+                    document.getElementById('disk-data-notice').textContent = noticeText;
+                } else {
+                    const noDataText = 'No historical data collected yet. Data is recorded every 30 seconds.';
+                    document.getElementById('data-notice').textContent = noDataText;
+                    document.getElementById('ram-data-notice').textContent = noDataText;
+                    document.getElementById('disk-data-notice').textContent = noDataText;
+                }
+            } catch (e) {
+                document.getElementById('data-notice').textContent = 'Unable to fetch data availability info';
+                document.getElementById('ram-data-notice').textContent = 'Unable to fetch data availability info';
+                document.getElementById('disk-data-notice').textContent = 'Unable to fetch data availability info';
+            }
+        }
+
+        // Format Unix timestamp to readable date/time
+        function formatTimestamp(ts) {
+            const d = new Date(ts * 1000);
+            const month = (d.getMonth() + 1).toString().padStart(2, '0');
+            const day = d.getDate().toString().padStart(2, '0');
+            const hours = d.getHours().toString().padStart(2, '0');
+            const mins = d.getMinutes().toString().padStart(2, '0');
+            return `${month}/${day} ${hours}:${mins}`;
+        }
+
+        // RAM Graph
+        function initRamGraph() {
+            // Chart.js will handle canvas sizing
+        }
+
+        function drawRamGraph() {
+            // Save zoom state before updating
+            ramZoomState = saveZoomState(ramChart);
+
+            if (cpuHistoryData.length === 0) {
+                if (ramChart) {
+                    ramChart.destroy();
+                    ramChart = null;
+                }
+                return;
+            }
+
+            const ctx = document.getElementById('ram-graph').getContext('2d');
+
+            // Prepare data for Chart.js
+            const labels = cpuHistoryData.map(d => new Date(d.ts * 1000));
+            const data = cpuHistoryData.map(d => d.mem);
+
+            // Get actual data bounds
+            const dataMinTime = labels[0];
+            const dataMaxTime = labels[labels.length - 1];
+
+            // Get user-selected date range
+            const fromValue = document.getElementById('date-from').value;
+            const toValue = document.getElementById('date-to').value;
+            const selectedMinTime = fromValue ? new Date(fromValue) : dataMinTime;
+            const selectedMaxTime = toValue ? new Date(toValue) : dataMaxTime;
+
+            // Use full selected range for chart
+            const chartMinTime = new Date(Math.min(selectedMinTime.getTime(), dataMinTime.getTime()));
+            const chartMaxTime = new Date(Math.max(selectedMaxTime.getTime(), dataMaxTime.getTime()));
+
+            // Destroy existing chart if any
+            if (ramChart) {
+                ramChart.destroy();
+            }
+
+            // Update RAM current label
+            const latest = cpuHistoryData[cpuHistoryData.length - 1];
+            document.getElementById('ram-current').textContent =
+                `Current: ${formatBytes(latest.mem)} (${cpuHistoryData.length} points)`;
+
+            // Create annotations for no-data regions
+            const annotations = {};
+
+            // Helper to format duration
+            function formatDuration(ms) {
+                const seconds = Math.floor(ms / 1000);
+                const minutes = Math.floor(seconds / 60);
+                const hours = Math.floor(minutes / 60);
+                if (hours > 0) {
+                    return `${hours}h ${minutes % 60}m`;
+                } else if (minutes > 0) {
+                    return `${minutes}m ${seconds % 60}s`;
+                } else {
+                    return `${seconds}s`;
+                }
+            }
+
+            // Detect GAPS WITHIN the data - where consecutive points are more than 60 seconds apart
+            const gapThreshold = 60 * 1000; // 60 seconds in milliseconds
+            const largeGapThreshold = 5 * 60 * 1000; // 5 minutes - show label permanently
+            for (let i = 1; i < labels.length; i++) {
+                const timeDiff = labels[i].getTime() - labels[i - 1].getTime();
+                if (timeDiff > gapThreshold) {
+                    const startTime = labels[i - 1];
+                    const endTime = labels[i];
+                    const gapDuration = formatDuration(timeDiff);
+                    const isLargeGap = timeDiff > largeGapThreshold;
+                    annotations['gap_' + i] = {
+                        type: 'box',
+                        xMin: startTime,
+                        xMax: endTime,
+                        backgroundColor: isLargeGap ? 'rgba(239, 68, 68, 0.25)' : 'rgba(239, 68, 68, 0.15)',
+                        borderColor: isLargeGap ? 'rgba(239, 68, 68, 0.5)' : 'rgba(239, 68, 68, 0.3)',
+                        borderWidth: isLargeGap ? 2 : 1,
+                        label: {
+                            display: isLargeGap,
+                            content: ['No Data: ' + gapDuration, startTime.toLocaleTimeString() + ' - ' + endTime.toLocaleTimeString()],
+                            color: '#fff',
+                            backgroundColor: 'rgba(239, 68, 68, 0.9)',
+                            font: { size: 11, weight: 'bold' },
+                            padding: 6,
+                            borderRadius: 4,
+                            position: 'center'
+                        },
+                        enter: function (ctx) {
+                            ctx.element.label.options.display = true;
+                            ctx.chart.draw();
+                        },
+                        leave: function (ctx) {
+                            if (timeDiff <= largeGapThreshold) {
+                                ctx.element.label.options.display = false;
+                                ctx.chart.draw();
+                            }
+                        }
+                    };
+                }
+            }
+
+            if (selectedMinTime < dataMinTime) {
+                annotations.noDataBefore = {
+                    type: 'box',
+                    xMin: selectedMinTime,
+                    xMax: dataMinTime,
+                    backgroundColor: 'rgba(239, 68, 68, 0.15)',
+                    borderColor: 'rgba(239, 68, 68, 0.3)',
+                    borderWidth: 1
+                };
+            }
+            if (selectedMaxTime > dataMaxTime) {
+                annotations.noDataAfter = {
+                    type: 'box',
+                    xMin: dataMaxTime,
+                    xMax: selectedMaxTime,
+                    backgroundColor: 'rgba(239, 68, 68, 0.15)',
+                    borderColor: 'rgba(239, 68, 68, 0.3)',
+                    borderWidth: 1
+                };
+            }
+
+            ramChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'RAM Usage',
+                        data: data,
+                        borderColor: '#3b82f6',
+                        backgroundColor: 'rgba(59, 130, 246, 0.2)',
+                        fill: true,
+                        tension: 0.3,
+                        pointRadius: 2,
+                        pointHoverRadius: 6,
+                        spanGaps: false
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: {
+                        intersect: false,
+                        mode: 'index'
+                    },
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            backgroundColor: 'rgba(24, 26, 33, 0.95)',
+                            titleColor: '#fff',
+                            bodyColor: '#3b82f6',
+                            borderColor: '#3b82f6',
+                            borderWidth: 1,
+                            callbacks: {
+                                title: function (ctx) {
+                                    const date = new Date(ctx[0].parsed.x);
+                                    return date.toLocaleString();
+                                },
+                                label: function (ctx) {
+                                    return `RAM: ${formatBytes(ctx.parsed.y)}`;
+                                }
+                            }
+                        },
+                        annotation: {
+                            annotations: annotations
+                        },
+                        zoom: {
+                            zoom: {
+                                wheel: { enabled: true },
+                                pinch: { enabled: true },
+                                mode: 'x'
+                            },
+                            pan: {
+                                enabled: true,
+                                mode: 'x'
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            type: 'time',
+                            min: chartMinTime,
+                            max: chartMaxTime,
+                            time: {
+                                displayFormats: {
+                                    minute: 'HH:mm',
+                                    hour: 'MMM d HH:mm',
+                                    day: 'MMM d'
+                                }
+                            },
+                            grid: {
+                                color: 'rgba(255,255,255,0.1)'
+                            },
+                            ticks: {
+                                color: '#6b7280',
+                                maxTicksLimit: 6
+                            }
+                        },
+                        y: {
+                            beginAtZero: true,
+                            grid: {
+                                color: 'rgba(255,255,255,0.1)'
+                            },
+                            ticks: {
+                                color: '#6b7280',
+                                callback: function (value) {
+                                    return formatBytes(value);
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            // Enable enterprise drag system for RAM chart
+            setupChartDrag(ctx.canvas, null, function () { return ramChart; }, function (state) { ramZoomState = state; });
+
+            // Restore zoom state after chart recreation
+            restoreZoomState(ramChart, ramZoomState);
+        }
+
+        // Disk Graph
+        let diskChart = null;
+
+        function initDiskGraph() {
+            // Chart.js will handle canvas sizing
+        }
+
+        function drawDiskGraph() {
+            // Save zoom state before updating
+            diskZoomState = saveZoomState(diskChart);
+
+            if (cpuHistoryData.length === 0) {
+                if (diskChart) {
+                    diskChart.destroy();
+                    diskChart = null;
+                }
+                return;
+            }
+
+            const ctx = document.getElementById('disk-graph').getContext('2d');
+
+            // Prepare data for Chart.js
+            const labels = cpuHistoryData.map(d => new Date(d.ts * 1000));
+            const data = cpuHistoryData.map(d => d.disk || 0);
+
+            // Get actual data bounds
+            const dataMinTime = labels[0];
+            const dataMaxTime = labels[labels.length - 1];
+
+            // Get user-selected date range
+            const fromValue = document.getElementById('date-from').value;
+            const toValue = document.getElementById('date-to').value;
+            const selectedMinTime = fromValue ? new Date(fromValue) : dataMinTime;
+            const selectedMaxTime = toValue ? new Date(toValue) : dataMaxTime;
+
+            // Use full selected range for chart
+            const chartMinTime = new Date(Math.min(selectedMinTime.getTime(), dataMinTime.getTime()));
+            const chartMaxTime = new Date(Math.max(selectedMaxTime.getTime(), dataMaxTime.getTime()));
+
+            // Destroy existing chart if any
+            if (diskChart) {
+                diskChart.destroy();
+            }
+
+            // Update disk current label
+            const latest = cpuHistoryData[cpuHistoryData.length - 1];
+            document.getElementById('disk-current').textContent =
+                `Current: ${formatBytes(latest.disk || 0)} (${cpuHistoryData.length} points)`;
+
+            // Update time labels
+            const first = cpuHistoryData[0];
+            const mid = cpuHistoryData[Math.floor(cpuHistoryData.length / 2)];
+            document.getElementById('disk-time-start').textContent = formatTimestamp(first.ts);
+            document.getElementById('disk-time-mid').textContent = formatTimestamp(mid.ts);
+            document.getElementById('disk-time-end').textContent = formatTimestamp(latest.ts);
+
+            // Create annotations for no-data regions
+            const annotations = {};
+
+            // Helper to format duration
+            function formatDuration(ms) {
+                const seconds = Math.floor(ms / 1000);
+                const minutes = Math.floor(seconds / 60);
+                const hours = Math.floor(minutes / 60);
+                if (hours > 0) {
+                    return `${hours}h ${minutes % 60}m`;
+                } else if (minutes > 0) {
+                    return `${minutes}m ${seconds % 60}s`;
+                } else {
+                    return `${seconds}s`;
+                }
+            }
+
+            // Detect GAPS WITHIN the data - where consecutive points are more than 60 seconds apart
+            const gapThreshold = 60 * 1000; // 60 seconds in milliseconds
+            const largeGapThreshold = 5 * 60 * 1000; // 5 minutes - show label permanently
+            for (let i = 1; i < labels.length; i++) {
+                const timeDiff = labels[i].getTime() - labels[i - 1].getTime();
+                if (timeDiff > gapThreshold) {
+                    const startTime = labels[i - 1];
+                    const endTime = labels[i];
+                    const gapDuration = formatDuration(timeDiff);
+                    const isLargeGap = timeDiff > largeGapThreshold;
+                    annotations['gap_' + i] = {
+                        type: 'box',
+                        xMin: startTime,
+                        xMax: endTime,
+                        backgroundColor: isLargeGap ? 'rgba(239, 68, 68, 0.25)' : 'rgba(239, 68, 68, 0.15)',
+                        borderColor: isLargeGap ? 'rgba(239, 68, 68, 0.5)' : 'rgba(239, 68, 68, 0.3)',
+                        borderWidth: isLargeGap ? 2 : 1,
+                        label: {
+                            display: isLargeGap,
+                            content: ['No Data: ' + gapDuration, startTime.toLocaleTimeString() + ' - ' + endTime.toLocaleTimeString()],
+                            color: '#fff',
+                            backgroundColor: 'rgba(239, 68, 68, 0.9)',
+                            font: { size: 11, weight: 'bold' },
+                            padding: 6,
+                            borderRadius: 4,
+                            position: 'center'
+                        },
+                        enter: function (ctx) {
+                            ctx.element.label.options.display = true;
+                            ctx.chart.draw();
+                        },
+                        leave: function (ctx) {
+                            if (timeDiff <= largeGapThreshold) {
+                                ctx.element.label.options.display = false;
+                                ctx.chart.draw();
+                            }
+                        }
+                    };
+                }
+            }
+
+            if (selectedMinTime < dataMinTime) {
+                annotations.noDataBefore = {
+                    type: 'box',
+                    xMin: selectedMinTime,
+                    xMax: dataMinTime,
+                    backgroundColor: 'rgba(239, 68, 68, 0.15)',
+                    borderColor: 'rgba(239, 68, 68, 0.3)',
+                    borderWidth: 1
+                };
+            }
+            if (selectedMaxTime > dataMaxTime) {
+                annotations.noDataAfter = {
+                    type: 'box',
+                    xMin: dataMaxTime,
+                    xMax: selectedMaxTime,
+                    backgroundColor: 'rgba(239, 68, 68, 0.15)',
+                    borderColor: 'rgba(239, 68, 68, 0.3)',
+                    borderWidth: 1
+                };
+            }
+
+            diskChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Storage Usage',
+                        data: data,
+                        borderColor: '#a855f7',
+                        backgroundColor: 'rgba(168, 85, 247, 0.2)',
+                        fill: true,
+                        tension: 0.3,
+                        pointRadius: 2,
+                        pointHoverRadius: 6,
+                        spanGaps: false
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: {
+                        intersect: false,
+                        mode: 'index'
+                    },
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            backgroundColor: 'rgba(24, 26, 33, 0.95)',
+                            titleColor: '#fff',
+                            bodyColor: '#a855f7',
+                            borderColor: '#a855f7',
+                            borderWidth: 1,
+                            callbacks: {
+                                title: function (ctx) {
+                                    const date = new Date(ctx[0].parsed.x);
+                                    return date.toLocaleString();
+                                },
+                                label: function (ctx) {
+                                    return `Storage: ${formatBytes(ctx.parsed.y)}`;
+                                }
+                            }
+                        },
+                        annotation: {
+                            annotations: annotations
+                        },
+                        zoom: {
+                            zoom: {
+                                wheel: { enabled: true },
+                                pinch: { enabled: true },
+                                mode: 'x'
+                            },
+                            pan: {
+                                enabled: true,
+                                mode: 'x'
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            type: 'time',
+                            min: chartMinTime,
+                            max: chartMaxTime,
+                            time: {
+                                displayFormats: {
+                                    minute: 'HH:mm',
+                                    hour: 'MMM d HH:mm',
+                                    day: 'MMM d'
+                                }
+                            },
+                            grid: {
+                                color: 'rgba(255,255,255,0.1)'
+                            },
+                            ticks: {
+                                color: '#6b7280',
+                                maxTicksLimit: 6
+                            }
+                        },
+                        y: {
+                            beginAtZero: true,
+                            grid: {
+                                color: 'rgba(255,255,255,0.1)'
+                            },
+                            ticks: {
+                                color: '#6b7280',
+                                callback: function (value) {
+                                    return formatBytes(value);
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            // Enable enterprise drag system for Disk chart
+            setupChartDrag(ctx.canvas, null, function () { return diskChart; }, function (state) { diskZoomState = state; });
+
+            // Restore zoom state after chart recreation
+            restoreZoomState(diskChart, diskZoomState);
+        }
+
+        // Time range functions
+        let currentTimeRange = '1h';
+
+        function toggleTimeDropdown() {
+            document.getElementById('time-dropdown').classList.toggle('hidden');
+        }
+
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest('#time-range-btn') && !e.target.closest('#time-dropdown')) {
+                document.getElementById('time-dropdown').classList.add('hidden');
+            }
+        });
+
+        // Initialize date pickers with default values (last 1 hour)
+        function initDatePickers() {
+            const now = new Date();
+            const oneHourAgo = new Date(now.getTime() - 60 * 60 * 1000);
+            document.getElementById('date-to').value = now.toISOString().slice(0, 16);
+            document.getElementById('date-from').value = oneHourAgo.toISOString().slice(0, 16);
+        }
+
+        function setTimeRange(range, label) {
+            currentTimeRange = range;
+            document.getElementById('time-range-label').textContent = label;
+            document.getElementById('time-dropdown').classList.add('hidden');
+
+            // Set date pickers based on preset
+            const now = new Date();
+            let fromTime;
+            switch (range) {
+                case '1h': fromTime = new Date(now.getTime() - 60 * 60 * 1000); break;
+                case '6h': fromTime = new Date(now.getTime() - 6 * 60 * 60 * 1000); break;
+                case '24h': fromTime = new Date(now.getTime() - 24 * 60 * 60 * 1000); break;
+                case '7d': fromTime = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000); break;
+                case 'all': fromTime = new Date(now.getTime() - 365 * 24 * 60 * 60 * 1000); break;
+                default: fromTime = new Date(now.getTime() - 60 * 60 * 1000);
+            }
+            document.getElementById('date-from').value = fromTime.toISOString().slice(0, 16);
+            document.getElementById('date-to').value = now.toISOString().slice(0, 16);
+
+            loadAnalytics();
+            loadCpuHistory();
+        }
+
+        function applyDateRange() {
+            currentTimeRange = 'custom';
+            document.getElementById('time-range-label').textContent = 'Custom';
+            loadAnalytics();
+            loadCpuHistory();
+        }
+
+        function filterByTimeRange(cmds) {
+            const fromValue = document.getElementById('date-from').value;
+            const toValue = document.getElementById('date-to').value;
+
+            if (fromValue && toValue) {
+                const fromTime = new Date(fromValue);
+                const toTime = new Date(toValue);
+                const now = new Date();
+
+                return cmds.filter(c => {
+                    const cmdTime = new Date(now.getTime() - c.ago * 1000);
+                    return cmdTime >= fromTime && cmdTime <= toTime;
+                });
+            }
+
+            // Fallback to preset ranges
+            const maxAgo = { '1h': 3600, '6h': 21600, '24h': 86400, '7d': 604800, 'all': 999999999 }[currentTimeRange] || 3600;
+            return cmds.filter(c => c.ago <= maxAgo);
+        }
+
+        // Load ALL real data from server
+        async function loadAnalytics() {
+            try {
+                // Fetch real stats from server
+                const statsRes = await fetch('/stats');
+                const stats = await statsRes.json();
+
+                // Update stats cards with REAL data
+                document.getElementById('stat-total').textContent = stats.cmds.toLocaleString();
+                document.getElementById('stat-total-info').textContent = 'Total processed';
+
+                document.getElementById('stat-keys').textContent = stats.keys.toLocaleString();
+                document.getElementById('stat-keys-info').textContent = 'In database';
+
+                document.getElementById('stat-ops').textContent = stats.ops.toLocaleString();
+                document.getElementById('stat-ops-info').textContent = 'Current rate';
+
+                document.getElementById('stat-mem').textContent = formatBytes(stats.mem);
+                document.getElementById('stat-mem-info').textContent = stats.max_mem > 0 ? 'of ' + formatBytes(stats.max_mem) : 'Used';
+
+                // Update compression stats
+                if (stats.compression) {
+                    updateCompressionStats(stats.compression);
+                }
+
+                // Check alerts for threshold violations
+                checkAlerts(stats);
+
+                // CPU, RAM, and Disk graphs are loaded separately via loadCpuHistory()
+
+                // Fetch real commands from server (recent 1000 for timeline)
+                const cmdsRes = await fetch('/commands');
+                let cmds = await cmdsRes.json();
+                const filteredCmds = filterByTimeRange(cmds);
+
+                // Store for export functionality
+                currentFilteredCmds = filteredCmds;
+
+                // Update command count
+                document.getElementById('cmd-count').textContent = filteredCmds.length + ' recent commands';
+
+                // Fetch latency histogram (for latency table)
+                const latencyRes = await fetch('/latency_histogram');
+                const latencyData = await latencyRes.json();
+
+                updateTimeline(filteredCmds);
+                // updateThroughputBars(filteredCmds); // Use latency data for throughput as it's more accurate
+                updateThroughputBarsFromLatency(latencyData);
+
+                // Fetch HISTORICAL command data for charts (accurate counts over time)
+                const fromValue = document.getElementById('date-from').value;
+                const toValue = document.getElementById('date-to').value;
+                if (fromValue && toValue) {
+                    const fromTs = Math.floor(new Date(fromValue).getTime() / 1000);
+                    const toTs = Math.floor(new Date(toValue).getTime() / 1000);
+                    const historyRes = await fetch(`/command_history?from=${fromTs}&to=${toTs}`);
+                    const historyData = await historyRes.json();
+
+                    updateCommandHistoryChart(historyData);
+                    updateDistribution(historyData);
+                } else {
+                    // Fallback if no dates (shouldn't happen with init)
+                    updateCommandHistoryChart([]);
+                    updateDistribution([]);
+                }
+
+            } catch (e) {
+                console.error('Analytics error:', e);
+            }
+        }
+
+        // ... (updateThroughputBars and others skipped) ...
+
+        // Update compression analytics section
+        function updateCompressionStats(comp) {
+            // Update status badge
+            const statusEl = document.getElementById('compression-status');
+            if (comp.enabled) {
+                statusEl.textContent = 'Enabled';
+                statusEl.className = 'text-xs px-2 py-1 rounded bg-green-900/50 text-green-400';
+            } else {
+                statusEl.textContent = 'Disabled';
+                statusEl.className = 'text-xs px-2 py-1 rounded bg-gray-700 text-gray-400';
+            }
+
+            // Update main stats
+            document.getElementById('comp-original').textContent = formatBytes(comp.bytes_original || 0);
+            document.getElementById('comp-compressed').textContent = formatBytes(comp.bytes_compressed || 0);
+            document.getElementById('comp-saved').textContent = formatBytes(comp.bytes_saved || 0);
+            document.getElementById('comp-ratio').textContent = (comp.ratio || 0).toFixed(1) + '%';
+
+            // Update level display (1-9)
+            const level = comp.level || 1;
+            document.getElementById('comp-level').textContent = level;
+
+            // Update operation counts
+            document.getElementById('comp-compress-count').textContent = (comp.compression_count || 0).toLocaleString();
+            document.getElementById('comp-decompress-count').textContent = (comp.decompression_count || 0).toLocaleString();
+
+            // Update timing
+            const avgCompressTime = comp.avg_compress_time_us || 0;
+            const avgDecompressTime = comp.avg_decompress_time_us || 0;
+            document.getElementById('comp-avg-compress-time').textContent = avgCompressTime.toFixed(1) + ' Âµs';
+            document.getElementById('comp-avg-decompress-time').textContent = avgDecompressTime.toFixed(1) + ' Âµs';
+
+            // Update info text with min_size from API
+            const infoEl = document.getElementById('compression-info');
+            const minSize = comp.min_size || 256;
+            if (comp.enabled) {
+                if (comp.bytes_original > 0) {
+                    infoEl.textContent = `Compression active. ${formatBytes(comp.bytes_saved)} saved (${comp.ratio.toFixed(1)}% reduction). Level: ${level}, Min size: ${minSize} bytes.`;
+                } else {
+                    infoEl.textContent = 'Compression enabled. Data will be compressed when values exceed 256 bytes.';
+                }
+            } else {
+                infoEl.textContent = 'Enable compression via FENICDB_COMPRESSION=true environment variable.';
+            }
+
+            // Update charts if visible
+            if (!document.getElementById('compression-chart-section').classList.contains('hidden')) {
+                updateCompressionCharts(comp);
+            }
+        }
+
+        // Toggle compression chart visibility
+        let compressionChartVisible = false;
+        let compDoughnutChart = null;
+        let compBarChart = null;
+
+        function toggleCompressionChart() {
+            const section = document.getElementById('compression-chart-section');
+            const icon = document.getElementById('comp-expand-icon');
+            const toggleText = document.getElementById('comp-toggle-text');
+
+            compressionChartVisible = !compressionChartVisible;
+
+            if (compressionChartVisible) {
+                section.classList.remove('hidden');
+                icon.style.transform = 'rotate(180deg)';
+                toggleText.textContent = 'Hide Charts';
+                // Trigger chart update with current data
+                loadAnalytics();
+            } else {
+                section.classList.add('hidden');
+                icon.style.transform = 'rotate(0deg)';
+                toggleText.textContent = 'Show Charts';
+            }
+        }
+
+        // Update compression charts
+        function updateCompressionCharts(comp) {
+            const original = comp.bytes_original || 0;
+            const compressed = comp.bytes_compressed || 0;
+            const saved = comp.bytes_saved || 0;
+            const compCount = comp.compression_count || 0;
+            const decompCount = comp.decompression_count || 0;
+
+            // Update progress bar - use comp.ratio for consistency with other displays
+            if (original > 0) {
+                const compressedPct = (compressed / original * 100).toFixed(1);
+                // Use the ratio from API for consistency (avoid recalculating)
+                const savedPct = (comp.ratio || 0).toFixed(1);
+                document.getElementById('comp-progress-compressed').style.width = compressedPct + '%';
+                document.getElementById('comp-progress-saved').style.width = savedPct + '%';
+                document.getElementById('comp-progress-text').textContent = savedPct + '% saved';
+            }
+
+            // Doughnut Chart - Storage Efficiency
+            const doughnutCtx = document.getElementById('compression-doughnut-chart');
+            if (doughnutCtx) {
+                if (compDoughnutChart) {
+                    compDoughnutChart.data.datasets[0].data = [compressed, saved];
+                    compDoughnutChart.update();
+                } else {
+                    compDoughnutChart = new Chart(doughnutCtx, {
+                        type: 'doughnut',
+                        data: {
+                            labels: ['Compressed', 'Saved'],
+                            datasets: [{
+                                data: [compressed || 1, saved || 0],
+                                backgroundColor: ['#10b981', '#a855f7'],
+                                borderWidth: 0
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            cutout: '60%',
+                            plugins: {
+                                legend: {
+                                    position: 'bottom',
+                                    labels: { color: '#9CA3AF', font: { size: 11 } }
+                                }
+                            }
+                        }
+                    });
+                }
+                document.getElementById('comp-doughnut-label').textContent =
+                    `${formatBytes(compressed)} stored / ${formatBytes(saved)} saved`;
+            }
+
+            // Bar Chart - Operations
+            const barCtx = document.getElementById('compression-bar-chart');
+            if (barCtx) {
+                if (compBarChart) {
+                    compBarChart.data.datasets[0].data = [compCount, decompCount];
+                    compBarChart.update();
+                } else {
+                    compBarChart = new Chart(barCtx, {
+                        type: 'bar',
+                        data: {
+                            labels: ['Compress', 'Decompress'],
+                            datasets: [{
+                                label: 'Operations',
+                                data: [compCount, decompCount],
+                                backgroundColor: ['#3b82f6', '#f59e0b'],
+                                borderRadius: 6
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: { legend: { display: false } },
+                            scales: {
+                                y: {
+                                    beginAtZero: true,
+                                    grid: { color: 'rgba(255,255,255,0.1)' },
+                                    ticks: { color: '#9CA3AF' }
+                                },
+                                x: {
+                                    grid: { display: false },
+                                    ticks: { color: '#9CA3AF' }
+                                }
+                            }
+                        }
+                    });
+                }
+            }
+        }
+
+        // Generate throughput bars from latency histogram data (accurate counts)
+        function updateThroughputBarsFromLatency(latencyData) {
+            const container = document.getElementById('throughput-bars');
+            if (!container) return;
+
+            if (!latencyData || !latencyData.length) {
+                container.innerHTML = '<div class="text-gray-500 text-sm text-center py-4 w-full">No commands recorded</div>';
+                const notice = document.getElementById('throughput-data-notice');
+                if (notice) notice.textContent = 'No commands recorded yet.';
+                return;
+            }
+
+            // Sort by count and take top 6
+            const ops = latencyData
+                .sort((a, b) => b.count - a.count)
+                .slice(0, 6);
+
+            const totalCmds = latencyData.reduce((sum, c) => sum + c.count, 0);
+            const notice = document.getElementById('throughput-data-notice');
+            if (notice) notice.textContent = `Based on ${totalCmds.toLocaleString()} recorded commands`;
+
+            const maxCount = Math.max(...ops.map(o => o.count));
+            const colors = {
+                'GET': 'from-green-600 to-green-400',
+                'SET': 'from-blue-600 to-blue-400',
+                'DEL': 'from-red-600 to-red-400',
+                'SCAN': 'from-purple-600 to-purple-400',
+                'PING': 'from-yellow-600 to-yellow-400',
+                'KEYS': 'from-orange-600 to-orange-400',
+                'HGET': 'from-cyan-600 to-cyan-400',
+                'HSET': 'from-indigo-600 to-indigo-400',
+                'INCR': 'from-pink-600 to-pink-400',
+                'SADD': 'from-teal-600 to-teal-400'
+            };
+
+            container.innerHTML = ops.map((cmd, i) => {
+                const height = Math.max(10, (cmd.count / maxCount) * 100);
+                const name = cmd.cmd.toUpperCase();
+                const color = colors[name] || 'from-gray-600 to-gray-400';
+                return `
+                    <div class="flex flex-col items-center gap-2 flex-1">
+                        <div class="text-xs text-gray-400">${cmd.count}</div>
+                        <div class="w-full bg-gray-800/50 rounded-t-lg relative h-24 flex items-end">
+                            <div class="throughput-bar w-full bg-gradient-to-t ${color} rounded-t-lg" style="height: ${height}%; animation-delay: ${i * 0.1}s"></div>
+                        </div>
+                        <span class="text-xs text-gray-400">${name}</span>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // Mask command values for privacy: "SET key value" -> "SET *** ***"
+        function maskCommand(cmd) {
+            const parts = cmd.split(' ');
+            if (parts.length <= 1) return cmd;
+            const cmdName = parts[0].toUpperCase();
+            const stars = parts.slice(1).map(() => '***').join(' ');
+            return cmdName + ' ' + stars;
+        }
+
+        function updateTimeline(cmds) {
+            const timeline = document.getElementById('command-timeline');
+            if (!timeline) return;
+            if (!cmds.length) {
+                timeline.innerHTML = '<div class="text-gray-500 text-sm text-center py-4">No commands recorded</div>';
+                const notice = document.getElementById('timeline-data-notice');
+                if (notice) notice.textContent = 'No commands recorded yet. Commands are logged as they are executed.';
+                return;
+            }
+            const notice = document.getElementById('timeline-data-notice');
+            if (notice) notice.textContent = `Showing ${Math.min(cmds.length, 5)} of ${cmds.length} commands in selected time range`;
+            timeline.innerHTML = cmds.slice(0, 5).map(c => {
+                const now = new Date();
+                const execTime = new Date(now.getTime() - c.ago * 1000);
+                const timeStr = execTime.toLocaleTimeString();
+                const dateStr = execTime.toLocaleDateString();
+                const maskedCmd = maskCommand(c.cmd);
+                return `<div class="flex items-start gap-3 p-2 rounded-lg hover:bg-gray-800/30">
+                    <div class="w-2 h-2 rounded-full bg-primary mt-2 flex-shrink-0"></div>
+                    <div class="flex-1 min-w-0 overflow-hidden">
+                        <p class="font-mono text-xs text-gray-200 truncate">${maskedCmd}</p>
+                        <p class="text-xs text-gray-600">${dateStr} ${timeStr}</p>
+                    </div>
+                    <span class="text-xs text-gray-600 flex-shrink-0">${c.ago}s ago</span>
+                </div>`;
+            }).join('');
+        }
+
+        let commandHistoryChart = null;
+        let commandDistributionChart = null;
+        let commandHistoryData = [];
+        let commandChartDragSetup = false; // Track if drag is already set up
+
+        // Update command history chart (time-based, by command type)
+        // Uses historyData: [{cmd: "GET", count: 10, ts: 1234567890}, ...]
+        function updateCommandHistoryChart(historyData) {
+            const ctx = document.getElementById('command-history-chart');
+            if (!ctx) return;
+
+            // Color palette for command types
+            const cmdColors = {
+                'GET': { border: 'rgba(59, 130, 246, 1)', bg: 'rgba(59, 130, 246, 0.3)' },
+                'SET': { border: 'rgba(16, 185, 129, 1)', bg: 'rgba(16, 185, 129, 0.3)' },
+                'INCR': { border: 'rgba(168, 85, 247, 1)', bg: 'rgba(168, 85, 247, 0.3)' },
+                'PING': { border: 'rgba(249, 115, 22, 1)', bg: 'rgba(249, 115, 22, 0.3)' },
+                'DEL': { border: 'rgba(239, 68, 68, 1)', bg: 'rgba(239, 68, 68, 0.3)' },
+                'LPUSH': { border: 'rgba(236, 72, 153, 1)', bg: 'rgba(236, 72, 153, 0.3)' },
+                'SADD': { border: 'rgba(20, 184, 166, 1)', bg: 'rgba(20, 184, 166, 0.3)' },
+                'HSET': { border: 'rgba(234, 179, 8, 1)', bg: 'rgba(234, 179, 8, 0.3)' },
+                'OTHER': { border: 'rgba(156, 163, 175, 1)', bg: 'rgba(156, 163, 175, 0.3)' }
+            };
+
+            // If no data, show empty state
+            if (!historyData || historyData.length === 0) {
+                if (commandHistoryChart) {
+                    commandHistoryChart.destroy();
+                    commandHistoryChart = null;
+                }
+                document.getElementById('history-data-notice').textContent = 'No historical data in selected time range';
+                return;
+            }
+
+            // Organize data by timestamp and command type
+            // Map<timestamp, Map<cmd, count>>
+            const timeMap = new Map();
+            const allCmdTypes = new Set();
+
+            historyData.forEach(item => {
+                if (!timeMap.has(item.ts)) {
+                    timeMap.set(item.ts, {});
+                }
+                timeMap.get(item.ts)[item.cmd] = item.count;
+                allCmdTypes.add(item.cmd);
+            });
+
+            // Sort timestamps
+            const sortedTimestamps = Array.from(timeMap.keys()).sort((a, b) => a - b);
+
+            // Create labels
+            const labels = sortedTimestamps.map(ts => new Date(ts * 1000));
+
+            // Create datasets
+            const sortedCmdTypes = Array.from(allCmdTypes).sort();
+            const datasets = sortedCmdTypes.map(cmdType => {
+                const colors = cmdColors[cmdType] || cmdColors['OTHER'];
+                return {
+                    label: cmdType,
+                    data: sortedTimestamps.map(ts => timeMap.get(ts)[cmdType] || 0),
+                    borderColor: colors.border,
+                    backgroundColor: colors.bg,
+                    fill: true,
+                    tension: 0.3,
+                    pointRadius: 2,
+                    pointBackgroundColor: colors.border,
+                    borderWidth: 2
+                };
+            });
+
+            // Update command types header
+            const cmdTypesEl = document.getElementById('history-cmd-types');
+            if (cmdTypesEl) {
+                cmdTypesEl.textContent = sortedCmdTypes.length > 0 ? sortedCmdTypes.join(', ') : 'No commands';
+            }
+
+            // Destroy existing chart before recreating
+            if (commandHistoryChart) {
+                commandHistoryChart.destroy();
+            }
+
+            commandHistoryChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: datasets
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        legend: {
+                            display: true,
+                            position: 'top',
+                            labels: { color: '#9CA3AF', usePointStyle: true, pointStyle: 'circle' }
+                        },
+                        tooltip: {
+                            backgroundColor: 'rgba(24, 26, 33, 0.95)',
+                            titleColor: '#fff',
+                            bodyColor: '#10b981',
+                            borderColor: '#10b981',
+                            borderWidth: 1,
+                            callbacks: {
+                                title: function (ctx) {
+                                    const date = new Date(ctx[0].parsed.x);
+                                    return date.toLocaleString();
+                                }
+                            }
+                        },
+                        zoom: {
+                            zoom: {
+                                wheel: { enabled: true },
+                                pinch: { enabled: true },
+                                mode: 'x'
+                            },
+                            pan: {
+                                enabled: true,
+                                mode: 'x'
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            type: 'time',
+                            time: {
+                                displayFormats: {
+                                    second: 'HH:mm:ss',
+                                    minute: 'HH:mm',
+                                    hour: 'MMM d HH:mm',
+                                    day: 'MMM d'
+                                }
+                            },
+                            grid: { color: 'rgba(255,255,255,0.1)' },
+                            ticks: { color: '#9CA3AF', maxTicksLimit: 8 },
+                            title: { display: true, text: 'Time', color: '#9CA3AF' }
+                        },
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: 'rgba(255,255,255,0.1)' },
+                            ticks: { color: '#9CA3AF', stepSize: 1 },
+                            title: { display: true, text: 'Count', color: '#9CA3AF' }
+                        }
+                    }
+                }
+            });
+
+            // Enable enterprise drag system for this chart (only once)
+            if (!commandChartDragSetup) {
+                setupChartDrag(ctx, null, function () { return commandHistoryChart; }, function (state) { /* store state if needed */ });
+                commandChartDragSetup = true;
+            }
+
+            const totalCount = historyData.reduce((sum, item) => sum + item.count, 0);
+            document.getElementById('history-data-notice').textContent =
+                `Showing ${totalCount.toLocaleString()} commands in selected time range`;
+        }
+
+        function updateDistribution(historyData) {
+            const ctx = document.getElementById('command-distribution-chart');
+            if (!ctx) return;
+
+            if (!historyData || historyData.length === 0) {
+                if (commandDistributionChart) {
+                    commandDistributionChart.destroy();
+                    commandDistributionChart = null;
+                }
+                document.getElementById('distribution-data-notice').textContent = 'No data in selected time range';
+                return;
+            }
+
+            // Aggregate counts by command type
+            const counts = {};
+            let totalCmds = 0;
+            historyData.forEach(item => {
+                counts[item.cmd] = (counts[item.cmd] || 0) + item.count;
+                totalCmds += item.count;
+            });
+
+            document.getElementById('distribution-data-notice').textContent =
+                'Analyzing ' + totalCmds.toLocaleString() + ' commands in selected time range';
+
+            // Sort by count (descending)
+            var sortedEntries = Object.entries(counts)
+                .sort(function (a, b) { return b[1] - a[1]; });
+
+            var labels = sortedEntries.map(function (e) { return e[0]; });
+            var data = sortedEntries.map(function (e) { return e[1]; });
+
+            // Colors for bars - cycles through if more than available
+            var colorPalette = [
+                'rgba(16, 185, 129, 0.8)',   // primary green
+                'rgba(59, 130, 246, 0.8)',   // blue
+                'rgba(168, 85, 247, 0.8)',   // purple
+                'rgba(249, 115, 22, 0.8)',   // orange
+                'rgba(239, 68, 68, 0.8)',    // red
+                'rgba(234, 179, 8, 0.8)',    // yellow
+                'rgba(20, 184, 166, 0.8)',   // teal
+                'rgba(236, 72, 153, 0.8)',   // pink
+                'rgba(99, 102, 241, 0.8)',   // indigo
+                'rgba(34, 197, 94, 0.8)',    // emerald
+                'rgba(251, 146, 60, 0.8)',   // amber
+                'rgba(139, 92, 246, 0.8)'    // violet
+            ];
+
+            // Generate colors array for all bars (cycles through palette)
+            var colors = labels.map(function (_, i) {
+                return colorPalette[i % colorPalette.length];
+            });
+
+            // Destroy existing chart
+            if (commandDistributionChart) {
+                commandDistributionChart.destroy();
+            }
+
+            commandDistributionChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Commands',
+                        data: data,
+                        backgroundColor: colors,
+                        borderColor: colors.map(function (c) { return c.replace('0.8', '1'); }),
+                        borderWidth: 1,
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            backgroundColor: 'rgba(24, 26, 33, 0.95)',
+                            titleColor: '#fff',
+                            bodyColor: '#10b981',
+                            borderColor: '#10b981',
+                            borderWidth: 1,
+                            callbacks: {
+                                label: function (ctx) {
+                                    var pct = Math.round(ctx.raw / totalCmds * 100);
+                                    return ctx.raw.toLocaleString() + ' commands (' + pct + '%)';
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: {
+                                color: 'rgba(255,255,255,0.1)'
+                            },
+                            ticks: {
+                                color: '#6b7280',
+                                font: { size: 10 }
+                            }
+                        },
+                        y: {
+                            beginAtZero: true,
+                            grid: {
+                                color: 'rgba(255,255,255,0.1)'
+                            },
+                            ticks: {
+                                color: '#6b7280',
+                                stepSize: 1
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Initialize - Load REAL data
+        initDatePickers();
+        initCpuGraph();
+        initRamGraph();
+        loadAnalytics();
+        loadCpuHistory();
+        loadLatencyHistogram();
+        loadSlowQueries();
+        setInterval(loadAnalytics, 500); // Update stats every 500ms for instant feedback
+        setInterval(loadCpuHistory, 30000); // Update graphs every 30 seconds (matches backend)
+        setInterval(loadLatencyHistogram, 10000); // Update latency histogram every 10 seconds
+        setInterval(loadSlowQueries, 10000); // Update slow queries every 10 seconds
+    </script>
+</body>
+
+</html>

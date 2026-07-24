@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Security - FenicDB</title>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+        rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght@400&display=swap"
+        rel="stylesheet" />
+    <link href="/style.css" rel="stylesheet" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>tailwind.config = { darkMode: "class", theme: { extend: { colors: { primary: "#10b981", "bg-dark": "#0e1016", "surface": "#181a21", "surface-dark": "#12141a" }, fontFamily: { sans: ["Inter", "sans-serif"], mono: ["JetBrains Mono", "monospace"] } } } }</script>
+</head>
+
+<body class="bg-bg-dark text-gray-100 font-sans min-h-screen flex overflow-x-hidden">
+    <!-- Sidebar -->
+    <aside class="w-56 bg-surface-dark border-r border-gray-800 flex flex-col fixed h-screen">
+        <div class="h-14 flex items-center px-5 border-b border-gray-800">
+            <div class="w-6 h-6 rounded bg-primary flex items-center justify-center text-white font-bold text-xs mr-2">F
+            </div>
+            <span class="text-lg font-bold text-white">FenicDB</span>
+        </div>
+        <nav class="flex-1 px-3 py-4 space-y-1">
+            <a class="flex items-center px-3 py-2 text-sm font-medium rounded text-gray-400 hover:bg-gray-800" href="/">
+                <span class="material-symbols-outlined mr-3 text-lg text-gray-500">dashboard</span>Overview</a>
+            <a class="flex items-center px-3 py-2 text-sm font-medium rounded bg-gray-800 text-white" href="/security">
+                <span class="material-symbols-outlined mr-3 text-lg text-primary">security</span>Security</a>
+            <a class="flex items-center px-3 py-2 text-sm font-medium rounded text-gray-400 hover:bg-gray-800"
+                href="/analytics">
+                <span class="material-symbols-outlined mr-3 text-lg text-gray-500">analytics</span>Analytics</a>
+        </nav>
+        <div class="p-4 border-t border-gray-800">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center">
+                    <div
+                        class="h-8 w-8 rounded-full bg-gradient-to-br from-primary to-blue-500 flex items-center justify-center text-xs font-medium text-white shadow-lg">
+                        AD</div>
+                    <div class="ml-3">
+                        <p class="text-sm font-medium text-white">Admin</p>
+                        <p class="text-xs text-gray-500">v1</p>
+                    </div>
+                </div>
+                <a href="/logout"
+                    class="p-2 rounded-lg hover:bg-gray-800 text-gray-400 hover:text-red-400 transition-colors"
+                    title="Logout">
+                    <span class="material-symbols-outlined text-lg">logout</span>
+                </a>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <div class="flex-1 flex flex-col ml-56">
+        <!-- Header -->
+        <header
+            class="h-14 bg-surface/80 backdrop-blur-md border-b border-gray-800 flex items-center justify-between px-6 sticky top-0 z-40">
+            <div class="flex items-center text-sm">
+                <span class="text-gray-400">Production</span>
+                <span class="material-symbols-outlined text-gray-600 mx-2 text-sm">chevron_right</span>
+                <span class="font-medium text-white">Local</span>
+                <span class="material-symbols-outlined text-gray-600 mx-2 text-sm">chevron_right</span>
+                <span class="font-medium text-primary">Security</span>
+            </div>
+            <div class="flex items-center gap-3">
+                <span id="last-updated" class="text-xs text-gray-500">Last updated: --</span>
+                <button onclick="refreshData()"
+                    class="px-3 py-1.5 bg-surface rounded text-gray-300 text-sm hover:bg-gray-800 flex items-center gap-2 border border-gray-700">
+                    <span class="material-symbols-outlined text-sm text-primary">refresh</span>
+                    Refresh
+                </button>
+            </div>
+        </header>
+
+        <!-- Main Area -->
+        <main class="flex-1 p-6 overflow-auto">
+            <!-- Page Title -->
+            <div class="mb-6">
+                <h1 class="text-xl font-bold text-white flex items-center gap-2">
+                    <span class="material-symbols-outlined text-primary">shield</span>
+                    Security Overview
+                </h1>
+                <p class="text-sm text-gray-500">Authentication, access control, and security events</p>
+            </div>
+
+            <!-- Security Status Cards -->
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+                <!-- AUTH Status -->
+                <div class="metric-card rounded-xl p-5">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-xs font-semibold text-gray-400 uppercase">Authentication</span>
+                        <span class="material-symbols-outlined text-lg" id="auth-icon">lock</span>
+                    </div>
+                    <div class="text-2xl font-bold mb-1" id="auth-status">--</div>
+                    <p class="text-xs text-gray-500" id="auth-desc">Loading...</p>
+                </div>
+
+                <!-- TLS Status -->
+                <div class="metric-card rounded-xl p-5">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-xs font-semibold text-gray-400 uppercase">TLS/SSL</span>
+                        <span class="material-symbols-outlined text-lg" id="tls-icon">https</span>
+                    </div>
+                    <div class="text-2xl font-bold mb-1" id="tls-status">--</div>
+                    <p class="text-xs text-gray-500" id="tls-desc">Loading...</p>
+                </div>
+
+                <!-- Rate Limiting -->
+                <div class="metric-card rounded-xl p-5">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-xs font-semibold text-gray-400 uppercase">Rate Limiting</span>
+                        <span class="material-symbols-outlined text-lg text-primary">speed</span>
+                    </div>
+                    <div class="text-2xl font-bold text-white mb-1" id="rate-status">--</div>
+                    <p class="text-xs text-gray-500" id="rate-desc">Loading...</p>
+                </div>
+
+                <!-- Active Sessions -->
+                <div class="metric-card rounded-xl p-5">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-xs font-semibold text-gray-400 uppercase">Active Sessions</span>
+                        <span class="material-symbols-outlined text-lg text-primary">group</span>
+                    </div>
+                    <div class="text-2xl font-bold text-white mb-1" id="sessions-count">--</div>
+                    <p class="text-xs text-gray-500">Connected clients</p>
+                </div>
+            </div>
+
+            <!-- Two Column Layout -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+                <!-- ACL Users -->
+                <div class="metric-card rounded-xl overflow-hidden">
+                    <div class="px-5 py-3 border-b border-gray-800 flex items-center justify-between">
+                        <h3 class="text-sm font-semibold text-white uppercase flex items-center gap-2">
+                            <span class="material-symbols-outlined text-primary text-lg">manage_accounts</span>
+                            ACL Users
+                        </h3>
+                        <span class="text-xs text-gray-500" id="user-count">0 users</span>
+                    </div>
+                    <div class="p-4">
+                        <table class="w-full text-sm">
+                            <thead class="text-gray-500 text-xs uppercase">
+                                <tr>
+                                    <th class="text-left pb-3">User</th>
+                                    <th class="text-left pb-3">Permission</th>
+                                    <th class="text-left pb-3">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="users-table" class="divide-y divide-gray-800">
+                                <tr>
+                                    <td colspan="3" class="py-4 text-center text-gray-500">Loading users...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Connection & Rate Limit Settings -->
+                <div class="metric-card rounded-xl overflow-hidden">
+                    <div class="px-5 py-3 border-b border-gray-800">
+                        <h3 class="text-sm font-semibold text-white uppercase flex items-center gap-2">
+                            <span class="material-symbols-outlined text-primary text-lg">shield</span>
+                            Connection & Rate Limits
+                        </h3>
+                    </div>
+                    <div class="p-4 space-y-4">
+                        <div class="flex justify-between items-center p-3 bg-gray-900/50 rounded-lg">
+                            <span class="text-gray-400">Max Connections/Core</span>
+                            <span class="font-mono text-white" id="max-conn">50</span>
+                        </div>
+                        <div class="flex justify-between items-center p-3 bg-gray-900/50 rounded-lg">
+                            <span class="text-gray-400">Max Per IP</span>
+                            <span class="font-mono text-white" id="max-per-ip">10</span>
+                        </div>
+                        <div class="flex justify-between items-center p-3 bg-gray-900/50 rounded-lg">
+                            <span class="text-gray-400">Rate Limit (attempts/window)</span>
+                            <span class="font-mono text-white"><span id="rl-attempts">5</span>/<span
+                                    id="rl-window">60</span>s</span>
+                        </div>
+                        <div class="flex justify-between items-center p-3 bg-gray-900/50 rounded-lg">
+                            <span class="text-gray-400">Lockout Duration</span>
+                            <span class="font-mono text-white" id="rl-lockout">300s</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Audit Log -->
+            <div class="metric-card rounded-xl overflow-hidden">
+                <div class="px-5 py-3 border-b border-gray-800 flex items-center justify-between">
+                    <h3 class="text-sm font-semibold text-white uppercase flex items-center gap-2">
+                        <span class="material-symbols-outlined text-primary text-lg">history</span>
+                        Security Events
+                    </h3>
+                    <span class="text-xs text-gray-500">Audit logging enabled</span>
+                </div>
+                <div id="audit-log" class="divide-y divide-gray-800 max-h-96 overflow-y-auto">
+                    <div class="px-5 py-8 text-center text-gray-500">
+                        <span class="material-symbols-outlined text-4xl mb-2 block text-gray-600">verified_user</span>
+                        <p>No security events recorded</p>
+                        <p class="text-xs mt-1">Events will appear here as they occur</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Dangerous Commands Warning -->
+            <div class="mt-6 metric-card rounded-xl p-5 border-l-4 border-primary">
+                <div class="flex items-start gap-4">
+                    <span class="material-symbols-outlined text-primary text-2xl">info</span>
+                    <div>
+                        <h4 class="text-sm font-semibold text-white mb-1">Dangerous Commands</h4>
+                        <p class="text-xs text-gray-400 mb-3">
+                            The following commands can cause data loss or security issues. Consider disabling them in
+                            production.
+                        </p>
+                        <div class="flex flex-wrap gap-2">
+                            <span class="px-2 py-1 bg-gray-800 text-gray-300 rounded text-xs font-mono">FLUSHALL</span>
+                            <span class="px-2 py-1 bg-gray-800 text-gray-300 rounded text-xs font-mono">FLUSHDB</span>
+                            <span class="px-2 py-1 bg-gray-800 text-gray-300 rounded text-xs font-mono">CONFIG</span>
+                            <span class="px-2 py-1 bg-gray-800 text-gray-300 rounded text-xs font-mono">DEBUG</span>
+                            <span class="px-2 py-1 bg-gray-800 text-gray-300 rounded text-xs font-mono">SHUTDOWN</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- User Details Modal (Read-Only) -->
+        <div id="user-modal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 hidden items-center justify-center">
+            <div class="bg-surface rounded-xl border border-gray-700 w-full max-w-lg mx-4 shadow-2xl overflow-hidden">
+                <div class="px-5 py-4 border-b border-gray-800 flex items-center justify-between bg-gray-900/30">
+                    <h3 class="text-lg font-semibold text-white flex items-center gap-2">
+                        <span class="material-symbols-outlined text-primary">account_circle</span>
+                        <span id="modal-username">User Details</span>
+                    </h3>
+                    <button onclick="closeUserModal()" class="text-gray-400 hover:text-white transition-colors">
+                        <span class="material-symbols-outlined">close</span>
+                    </button>
+                </div>
+                <div class="p-5 space-y-4">
+                    <!-- Permission Level Header -->
+                    <div class="flex items-center gap-4 p-4 bg-gray-900/50 rounded-xl border border-gray-800">
+                        <div id="modal-perm-icon-bg" class="w-12 h-12 rounded-full flex items-center justify-center">
+                            <span id="modal-perm-icon" class="material-symbols-outlined text-2xl">shield</span>
+                        </div>
+                        <div class="flex-1">
+                            <div class="text-xs text-gray-500 uppercase font-bold tracking-wider mb-0.5">Access Level
+                            </div>
+                            <div id="modal-perm-name" class="text-lg font-bold text-white">Admin</div>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <span class="w-2 h-2 rounded-full bg-green-400 animate-pulse"></span>
+                            <span class="text-xs text-green-400 font-medium">Active</span>
+                        </div>
+                    </div>
+
+                    <!-- Permissions Table -->
+                    <div class="rounded-lg border border-gray-800 overflow-hidden">
+                        <table class="w-full text-sm">
+                            <thead>
+                                <tr class="bg-gray-900/70">
+                                    <th
+                                        class="text-left px-4 py-2.5 text-xs font-bold text-gray-400 uppercase tracking-wider">
+                                        Capability</th>
+                                    <th
+                                        class="text-center px-4 py-2.5 text-xs font-bold text-gray-400 uppercase tracking-wider w-20">
+                                        Access</th>
+                                </tr>
+                            </thead>
+                            <tbody id="modal-permissions-table" class="divide-y divide-gray-800/50">
+                                <!-- Populated by JS -->
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Footer -->
+                    <div
+                        class="text-[10px] text-gray-500 text-center flex items-center justify-center gap-1 pt-2 border-t border-gray-800/50">
+                        <span class="material-symbols-outlined text-xs">lock</span>
+                        Permissions are managed via <code class="bg-gray-800 px-1 rounded">ACL SETUSER</code> command
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <footer class="border-t border-gray-800 py-3 text-center text-xs text-gray-500 bg-surface/50">
+            <span>FenicDB</span> • <span class="text-primary">Security</span> • <span>Access Control & Monitoring</span>
+        </footer>
+    </div>
+
+    <script>
+        async function loadSecurityStatus() {
+            try {
+                const r = await fetch('/security/status');
+                const data = await r.json();
+
+                // AUTH Status
+                const authStatus = document.getElementById('auth-status');
+                const authIcon = document.getElementById('auth-icon');
+                const authDesc = document.getElementById('auth-desc');
+                if (data.auth_enabled) {
+                    authStatus.textContent = 'Enabled';
+                    authStatus.className = 'text-2xl font-bold text-green-400 mb-1';
+                    authIcon.className = 'material-symbols-outlined text-lg text-green-400';
+                    authDesc.textContent = 'Password required for connections';
+                } else {
+                    authStatus.textContent = 'Disabled';
+                    authStatus.className = 'text-2xl font-bold text-yellow-400 mb-1';
+                    authIcon.className = 'material-symbols-outlined text-lg text-yellow-400';
+                    authDesc.textContent = 'No authentication required';
+                }
+
+                // TLS Status
+                const tlsStatus = document.getElementById('tls-status');
+                const tlsIcon = document.getElementById('tls-icon');
+                const tlsDesc = document.getElementById('tls-desc');
+                if (data.tls_enabled) {
+                    tlsStatus.textContent = 'Enabled';
+                    tlsStatus.className = 'text-2xl font-bold text-green-400 mb-1';
+                    tlsIcon.className = 'material-symbols-outlined text-lg text-green-400';
+                    tlsDesc.textContent = `TLS on port ${data.tls_port || 6380}`;
+                } else {
+                    tlsStatus.textContent = 'Disabled';
+                    tlsStatus.className = 'text-2xl font-bold text-gray-400 mb-1';
+                    tlsIcon.className = 'material-symbols-outlined text-lg text-gray-500';
+                    tlsDesc.textContent = 'Plain TCP connections only';
+                }
+
+                // Rate Limiting
+                const rateStatus = document.getElementById('rate-status');
+                const rateDesc = document.getElementById('rate-desc');
+                if (data.rate_limit_enabled) {
+                    rateStatus.textContent = 'Active';
+                    rateStatus.className = 'text-2xl font-bold text-blue-400 mb-1';
+                    rateDesc.textContent = `${data.rate_limit_attempts}/${data.rate_limit_window}s`;
+                } else {
+                    rateStatus.textContent = 'Disabled';
+                    rateStatus.className = 'text-2xl font-bold text-gray-400 mb-1';
+                    rateDesc.textContent = 'No brute-force protection';
+                }
+
+                // Rate limit config
+                document.getElementById('rl-attempts').textContent = data.rate_limit_attempts || 5;
+                document.getElementById('rl-window').textContent = data.rate_limit_window || 60;
+                document.getElementById('rl-lockout').textContent = (data.rate_limit_lockout || 300) + 's';
+
+                // Max connections
+                if (document.getElementById('max-conn')) {
+                    document.getElementById('max-conn').textContent = data.max_connections || 50;
+                }
+                if (document.getElementById('max-per-ip')) {
+                    document.getElementById('max-per-ip').textContent = data.max_per_ip || 10;
+                }
+
+                // Sessions
+                document.getElementById('sessions-count').textContent = data.connections || 0;
+
+                // Users
+                updateUsersTable(data.users || []);
+
+                // Update timestamp
+                document.getElementById('last-updated').textContent = 'Last updated: ' + new Date().toLocaleTimeString();
+
+            } catch (e) {
+                console.error('Failed to load security status:', e);
+            }
+        }
+
+        function updateUsersTable(users) {
+            const table = document.getElementById('users-table');
+            const count = document.getElementById('user-count');
+
+            if (!users.length) {
+                table.innerHTML = '<tr><td colspan="3" class="py-4 text-center text-gray-500">No ACL users configured</td></tr>';
+                count.textContent = '0 users';
+                return;
+            }
+
+            count.textContent = users.length + ' user' + (users.length !== 1 ? 's' : '');
+
+            const permColors = {
+                'Admin': 'text-primary bg-primary/20',
+                'Write': 'text-teal-400 bg-teal-900/20',
+                'Dashboard': 'text-cyan-400 bg-cyan-900/20',
+                'Viewer': 'text-amber-400 bg-amber-900/20',
+                'Read': 'text-gray-400 bg-gray-800'
+            };
+
+            table.innerHTML = users.map(u => `
+                <tr class="hover:bg-gray-800/30 cursor-pointer" onclick="showUserDetails('${u.name}', '${u.permission}')">
+                    <td class="py-3">
+                        <div class="flex items-center gap-2">
+                            <span class="material-symbols-outlined text-sm ${u.name === 'default' ? 'text-primary' : 'text-gray-500'}">person</span>
+                            <span class="font-mono text-white">${u.name}</span>
+                            ${u.name === 'default' ? '<span class="text-xs text-primary bg-primary/10 px-1.5 py-0.5 rounded">default</span>' : ''}
+                        </div>
+                    </td>
+                    <td class="py-3">
+                        <span class="px-2 py-1 rounded text-xs font-medium ${permColors[u.permission] || 'text-gray-400'}">${u.permission}</span>
+                    </td>
+                    <td class="py-3">
+                        <div class="flex items-center justify-between">
+                            <span class="flex items-center gap-1 text-green-400 text-xs">
+                                <span class="w-1.5 h-1.5 rounded-full bg-green-400"></span>
+                                Active
+                            </span>
+                            <span class="material-symbols-outlined text-gray-500 text-sm">chevron_right</span>
+                        </div>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        // Enterprise permission matrix - each role defines which capabilities are enabled
+        const permissionMatrix = {
+            'Admin': {
+                name: 'Full Administrator',
+                icon: 'shield',
+                color: 'text-primary bg-primary/20',
+                permissions: {
+                    'Read Data': true,
+                    'Write Data': true,
+                    'Delete Data': true,
+                    'View Dashboard': true,
+                    'View Analytics': true,
+                    'Manage Users (ACL)': true,
+                    'System Config': true,
+                    'Execute Commands': true
+                }
+            },
+            'Write': {
+                name: 'Read/Write User',
+                icon: 'edit_document',
+                color: 'text-teal-400 bg-teal-900/20',
+                permissions: {
+                    'Read Data': true,
+                    'Write Data': true,
+                    'Delete Data': true,
+                    'View Dashboard': true,
+                    'View Analytics': true,
+                    'Manage Users (ACL)': false,
+                    'System Config': false,
+                    'Execute Commands': true
+                }
+            },
+            'Read': {
+                name: 'Read-Only User',
+                icon: 'menu_book',
+                color: 'text-gray-400 bg-gray-800',
+                permissions: {
+                    'Read Data': true,
+                    'Write Data': false,
+                    'Delete Data': false,
+                    'View Dashboard': true,
+                    'View Analytics': true,
+                    'Manage Users (ACL)': false,
+                    'System Config': false,
+                    'Execute Commands': true
+                }
+            },
+            'Dashboard': {
+                name: 'Analytics Only',
+                icon: 'monitoring',
+                color: 'text-cyan-400 bg-cyan-900/20',
+                permissions: {
+                    'Read Data': false,
+                    'Write Data': false,
+                    'Delete Data': false,
+                    'View Dashboard': true,
+                    'View Analytics': true,
+                    'Manage Users (ACL)': false,
+                    'System Config': false,
+                    'Execute Commands': false
+                }
+            },
+            'Viewer': {
+                name: 'Dashboard Viewer',
+                icon: 'visibility',
+                color: 'text-amber-400 bg-amber-900/20',
+                permissions: {
+                    'Read Data': false,
+                    'Write Data': false,
+                    'Delete Data': false,
+                    'View Dashboard': true,
+                    'View Analytics': false,
+                    'Manage Users (ACL)': false,
+                    'System Config': false,
+                    'Execute Commands': false
+                }
+            }
+        };
+
+        function showUserDetails(name, permission) {
+            const modal = document.getElementById('user-modal');
+            const perm = permissionMatrix[permission] || permissionMatrix['Read'];
+
+            document.getElementById('modal-username').textContent = name;
+            document.getElementById('modal-perm-name').textContent = perm.name;
+            document.getElementById('modal-perm-icon').textContent = perm.icon;
+
+            const iconBg = document.getElementById('modal-perm-icon-bg');
+            iconBg.className = `w-12 h-12 rounded-full flex items-center justify-center ${perm.color}`;
+
+            // Build permission table rows
+            const tbody = document.getElementById('modal-permissions-table');
+            let rowsHtml = '';
+            for (const [capability, hasAccess] of Object.entries(perm.permissions)) {
+                const accessIcon = hasAccess
+                    ? '<span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-green-500/20 text-green-400"><span class="material-symbols-outlined text-base">check</span></span>'
+                    : '<span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-red-500/10 text-red-400/60"><span class="material-symbols-outlined text-base">close</span></span>';
+                rowsHtml += `
+                    <tr class="hover:bg-gray-800/30 transition-colors">
+                        <td class="px-4 py-2.5 text-gray-300">${capability}</td>
+                        <td class="px-4 py-2.5 text-center">${accessIcon}</td>
+                    </tr>`;
+            }
+            tbody.innerHTML = rowsHtml;
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeUserModal() {
+            const modal = document.getElementById('user-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        // Close modal on background click
+        document.getElementById('user-modal').addEventListener('click', function (e) {
+            if (e.target === this) closeUserModal();
+        });
+
+        function refreshData() {
+            loadSecurityStatus();
+        }
+
+        // Initial load
+        loadSecurityStatus();
+
+        // Auto-refresh every 10 seconds
+        setInterval(loadSecurityStatus, 10000);
+    </script>
+</body>
+
+</html>

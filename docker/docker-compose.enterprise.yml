@@ -1,0 +1,104 @@
+# =====================================================
+# FenicDB Enterprise Cluster Dashboard
+# 3 Nodes: UK, Germany, USA with Stats API
+# Like CockroachDB - Full Cluster Monitoring
+# =====================================================
+
+services:
+  # UK Node
+  fenicdb-uk:
+    build: .
+    container_name: fenicdb-uk
+    privileged: true
+    security_opt:
+      - seccomp:unconfined
+    ports:
+      - "6379:6379"
+      - "8081:8081"
+    environment:
+      - FENICDB_THREADS=1
+      - FENICDB_DASHBOARD_MODE=true
+      - FENICDB_MAXMEMORY=512mb
+      - FENICDB_CLUSTER_NAME=UK
+      - FENICDB_CLUSTER_REGION=Europe
+      - FENICDB_FEDERATION_SECRET=Enterprise2026!
+      - FENICDB_FEDERATION_PEERS=Germany=fenicdb-germany:6379,USA=fenicdb-usa:6379
+    networks:
+      - cluster-net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8081/health || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  # Germany Node
+  fenicdb-germany:
+    build: .
+    container_name: fenicdb-germany
+    privileged: true
+    security_opt:
+      - seccomp:unconfined
+    ports:
+      - "6380:6379"
+      - "8082:8081"
+    environment:
+      - FENICDB_THREADS=1
+      - FENICDB_DASHBOARD_MODE=true
+      - FENICDB_CLUSTER_NAME=Germany
+      - FENICDB_CLUSTER_REGION=Europe
+      - FENICDB_FEDERATION_SECRET=Enterprise2026!
+      - FENICDB_FEDERATION_PEERS=UK=fenicdb-uk:6379,USA=fenicdb-usa:6379
+    networks:
+      - cluster-net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8081/health || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  # USA Node
+  fenicdb-usa:
+    build: .
+    container_name: fenicdb-usa
+    privileged: true
+    security_opt:
+      - seccomp:unconfined
+    ports:
+      - "6381:6379"
+      - "8083:8081"
+    environment:
+      - FENICDB_THREADS=1
+      - FENICDB_DASHBOARD_MODE=true
+      - FENICDB_CLUSTER_NAME=USA
+      - FENICDB_CLUSTER_REGION=NorthAmerica
+      - FENICDB_FEDERATION_SECRET=Enterprise2026!
+      - FENICDB_FEDERATION_PEERS=UK=fenicdb-uk:6379,Germany=fenicdb-germany:6379
+    networks:
+      - cluster-net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8081/health || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  # Enterprise Dashboard
+  dashboard:
+    image: nginx:alpine
+    container_name: fenicdb-dashboard
+    ports:
+      - "8080:80"
+    volumes:
+      - ./dashboard:/usr/share/nginx/html:ro
+    networks:
+      - cluster-net
+    depends_on:
+      - fenicdb-uk
+      - fenicdb-germany
+      - fenicdb-usa
+
+networks:
+  cluster-net:
+    driver: bridge

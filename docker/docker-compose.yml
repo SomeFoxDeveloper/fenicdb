@@ -1,0 +1,46 @@
+version: '3.8'
+
+services:
+  fenicdb:
+    build: .
+    container_name: fenicdb
+    ports:
+      - "6379:6379"
+    environment:
+      # Multi-core configuration
+      - FENICDB_THREADS=4
+      # Persistence: snapshots every 30 seconds
+      - FENICDB_SNAPSHOT=true
+      - FENICDB_SNAPSHOT_INTERVAL=30
+      # Disable per-operation AOF for speed
+      - FENICDB_AOF_SYNC=no
+      # Enable compression
+      - FENICDB_COMPRESSION=true
+    volumes:
+      - fenicdb-data:/data
+    # Required for io_uring
+    privileged: true
+    cap_add:
+      - SYS_ADMIN
+      - IPC_LOCK
+    restart: always
+    # Memory and CPU limits
+    deploy:
+      resources:
+        limits:
+          memory: 4G
+          cpus: '4'
+        reservations:
+          memory: 1G
+          cpus: '2'
+    # Health check
+    healthcheck:
+      test: ["CMD", "redis-cli", "-h", "localhost", "-p", "6379", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
+volumes:
+  fenicdb-data:
+    driver: local

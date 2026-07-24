@@ -1,0 +1,138 @@
+# =====================================================
+# FenicDB Cluster Test - Docker Compose
+# 3-node cluster: 1 master + 2 replicas
+# =====================================================
+
+services:
+  # Master node
+  fenicdb-master:
+    build: .
+    container_name: fenicdb-master
+    privileged: true
+    security_opt:
+      - seccomp:unconfined
+    ports:
+      - "6379:6379"
+      - "6380:6380"
+    environment:
+      - FENICDB_THREADS=2
+      - FENICDB_CLUSTER=true
+      - FENICDB_NODE_ID=master-node-001
+      - FENICDB_CLUSTER_ANNOUNCE_IP=fenicdb-master
+      - FENICDB_CLUSTER_ANNOUNCE_PORT=6379
+      - FENICDB_PASSWORD=testpass123
+    volumes:
+      - master-data:/data
+    networks:
+      - fenicdb-cluster
+    healthcheck:
+      test: ["CMD-SHELL", "echo > /dev/tcp/127.0.0.1/6379 || exit 1"]
+      interval: 3s
+      timeout: 2s
+      retries: 10
+      start_period: 5s
+
+  # Replica 1
+  fenicdb-replica1:
+    build: .
+    container_name: fenicdb-replica1
+    privileged: true
+    security_opt:
+      - seccomp:unconfined
+    ports:
+      - "6381:6379"
+    environment:
+      - FENICDB_THREADS=2
+      - FENICDB_CLUSTER=true
+      - FENICDB_NODE_ID=replica-node-001
+      - FENICDB_CLUSTER_ANNOUNCE_IP=fenicdb-replica1
+      - FENICDB_CLUSTER_ANNOUNCE_PORT=6379
+      - FENICDB_REPLICAOF=fenicdb-master:6379
+      - FENICDB_PASSWORD=testpass123
+    volumes:
+      - replica1-data:/data
+    networks:
+      - fenicdb-cluster
+    depends_on:
+      fenicdb-master:
+        condition: service_healthy
+
+  # Replica 2
+  fenicdb-replica2:
+    build: .
+    container_name: fenicdb-replica2
+    privileged: true
+    security_opt:
+      - seccomp:unconfined
+    ports:
+      - "6382:6379"
+    environment:
+      - FENICDB_THREADS=2
+      - FENICDB_CLUSTER=true
+      - FENICDB_NODE_ID=replica-node-002
+      - FENICDB_CLUSTER_ANNOUNCE_IP=fenicdb-replica2
+      - FENICDB_CLUSTER_ANNOUNCE_PORT=6379
+      - FENICDB_REPLICAOF=fenicdb-master:6379
+      - FENICDB_PASSWORD=testpass123
+    volumes:
+      - replica2-data:/data
+    networks:
+      - fenicdb-cluster
+    depends_on:
+      fenicdb-master:
+        condition: service_healthy
+
+  # Test runner
+  test-runner:
+    image: redis:7-alpine
+    container_name: fenicdb-test
+    networks:
+      - fenicdb-cluster
+    depends_on:
+      - fenicdb-master
+      - fenicdb-replica1
+      - fenicdb-replica2
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        echo "Waiting for cluster to be ready..."
+        sleep 10
+        
+        echo "=== Testing Master Node ==="
+        redis-cli -h fenicdb-master -p 6379 -a testpass123 PING
+        redis-cli -h fenicdb-master -p 6379 -a testpass123 CLUSTER INFO
+        redis-cli -h fenicdb-master -p 6379 -a testpass123 CLUSTER NODES
+        
+        echo "=== Testing SET/GET on Master ==="
+        redis-cli -h fenicdb-master -p 6379 -a testpass123 SET testkey "Hello from FenicDB Cluster!"
+        redis-cli -h fenicdb-master -p 6379 -a testpass123 GET testkey
+        
+        echo "=== Testing CLUSTER KEYSLOT ==="
+        redis-cli -h fenicdb-master -p 6379 -a testpass123 CLUSTER KEYSLOT "user:123"
+        redis-cli -h fenicdb-master -p 6379 -a testpass123 CLUSTER KEYSLOT "{user}:profile"
+        redis-cli -h fenicdb-master -p 6379 -a testpass123 CLUSTER KEYSLOT "{user}:settings"
+        
+        echo "=== Testing CLUSTER SLOTS ==="
+        redis-cli -h fenicdb-master -p 6379 -a testpass123 CLUSTER SLOTS
+        
+        echo "=== Testing Replica 1 ==="
+        redis-cli -h fenicdb-replica1 -p 6379 -a testpass123 PING
+        redis-cli -h fenicdb-replica1 -p 6379 -a testpass123 CLUSTER INFO
+        
+        echo "=== Testing Replica 2 ==="
+        redis-cli -h fenicdb-replica2 -p 6379 -a testpass123 PING
+        redis-cli -h fenicdb-replica2 -p 6379 -a testpass123 CLUSTER INFO
+        
+        echo "=== Benchmark Master (quick) ==="
+        redis-benchmark -h fenicdb-master -p 6379 -a testpass123 -t SET,GET -n 10000 -q
+        
+        echo "=== All Tests Complete ==="
+
+networks:
+  fenicdb-cluster:
+    driver: bridge
+
+volumes:
+  master-data:
+  replica1-data:
+  replica2-data:

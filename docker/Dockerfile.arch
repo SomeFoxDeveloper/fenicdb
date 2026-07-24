@@ -1,0 +1,24 @@
+# Uses Arch Linux base image to match glibc version
+FROM archlinux:latest
+
+RUN pacman -Sy --noconfirm procps
+
+WORKDIR /app
+
+# Create data directory (code looks for ./data)
+RUN mkdir -p ./data
+
+# Copy pre-built binary
+COPY target/release/fenicdb .
+
+# Environment
+ENV FENICDB_THREADS=1 \
+    FENICDB_PORT=6379 \
+    FENICDB_DASHBOARD_MODE=true \
+    FENICDB_DATA_DIR=/data
+
+EXPOSE 6379 8081
+
+VOLUME ["/data"]
+
+CMD ["./fenicdb"]
